@@ -5,6 +5,18 @@
 [functions]
   node_bundler = "esbuild"
 
+# Sauvegarde automatique quotidienne — tous les jours à 3h00 UTC
+[functions."backup-daily"]
+  schedule = "0 3 * * *"
+
+# Rapport du lundi pour les directeurs — chaque lundi à 7h00 UTC (7h00 à Abidjan)
+[functions."weekly-report"]
+  schedule = "0 7 * * 1"
+
+# Garde la base Supabase active (évite la pause après 7 jours sans activité) — 9h et 21h UTC
+[functions."keep-supabase-awake"]
+  schedule = "0 9,21 * * *"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

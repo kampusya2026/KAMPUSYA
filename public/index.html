@@ -331,12 +331,19 @@ async function loadData(){
   }
   const { data: school } = await sb.from('schools').select('*').eq('id', session.schoolId).single();
   const { data: subPayments } = await sb.from('payments').select('*').eq('school_id', session.schoolId).order('pay_date', { ascending: false });
-  const { data: row } = await sb.from('school_data').select('data').eq('school_id', session.schoolId).maybeSingle();
+  const { data: row, error: rowErr } = await sb.from('school_data').select('data').eq('school_id', session.schoolId).maybeSingle();
+  // Important : en cas de coupure réseau, on n'utilise JAMAIS un bloc vide (il écraserait les données de l'école à la prochaine sauvegarde)
+  if(rowErr) throw new Error('network: '+rowErr.message);
   db = (row && row.data && Object.keys(row.data).length) ? row.data : emptySchoolData();
   db.school = { ...db.school, id: session.schoolId, name: school ? school.name : '', year: school ? school.year : '', type: school ? school.type : '',
     plan: school ? school.plan : '', status: school ? school.status : '', nextDue: school ? school.next_due : '',
     logo: school ? school.logo : null, signature: school ? school.signature : null };
   db.subscriptionPayments = (subPayments||[]).map(p=>({id:p.id, date:p.pay_date, amount:Number(p.amount), note:p.note, status:p.status||'confirme'}));
+  ensureDbDefaults();
+}
+function ensureDbDefaults(){
+  if(!db.journal) db.journal=[]; if(!db.attendance) db.attendance=[]; if(!db.students) db.students=[]; if(!db.classes) db.classes=[];
+  if(!db.subjects) db.subjects=[]; if(!db.profs) db.profs=[]; if(!db.parents) db.parents=[]; if(!db.grades) db.grades=[];
   if(!db.evals) db.evals=[]; if(!db.schedule) db.schedule=[]; if(!db.events) db.events=[];
   if(!db.messages) db.messages=[]; if(!db.behavior) db.behavior=[]; if(!db.programme) db.programme=[];
   if(!db.bulletins) db.bulletins=[];
@@ -357,13 +364,22 @@ function pushNotification(){ /* désactivé */ }
 // (Le Super Admin sauvegarde écoles/paiements via des appels dédiés — voir plus bas.)
 async function saveData(){
   if(session.role === 'super') return;
+  if(session.offline){
+    showToast('Hors connexion : seul l\'appel fonctionne sans internet. Cette modification n\'a pas été enregistrée.');
+    return;
+  }
   try{
-    await sb.from('school_data').upsert({
+    const { error } = await sb.from('school_data').upsert({
       school_id: session.schoolId,
       data: db,
       updated_at: new Date().toISOString()
     });
-  }catch(e){ console.error('Erreur de sauvegarde', e); showToast('Erreur de sauvegarde — vérifiez votre connexion'); }
+    if(error) throw error;
+    scheduleOfflineCacheSave();
+  }catch(e){
+    console.error('Erreur de sauvegarde', e);
+    showToast(isNetworkError(e) ? 'Pas de connexion : modification non enregistrée. Réessayez dès que le réseau revient.' : 'Erreur de sauvegarde — vérifiez votre connexion');
+  }
 }
 function showToast(msg){
   const t = document.getElementById('toast');
@@ -375,6 +391,164 @@ function fmtDate(d){
   const dt = new Date(d+'T00:00:00');
   return dt.toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short'});
 }
+
+
+/* ============================================================
+   MODE HORS CONNEXION (appel sans réseau + synchronisation)
+   ============================================================
+   - Les données de l'école sont gardées sur l'appareil après chaque chargement.
+   - Sans réseau, l'app redémarre sur cette copie (lecture seule, sauf l'appel).
+   - Chaque clic d'appel est mis en file d'attente sur l'appareil, puis envoyé
+     dès que le réseau revient. À l'envoi, on recharge la version la plus récente
+     de l'école et on y ajoute uniquement les appels en attente : rien d'autre
+     n'est écrasé, même si l'administration a travaillé entre-temps. */
+const OFFLINE_CACHE_KEY = 'kampusya_offline_cache_v1';
+function isNetworkError(e){
+  if(typeof navigator!=='undefined' && navigator.onLine===false) return true;
+  if(!e) return false;
+  const txt = ((e.message||'')+' '+(e.name||'')+' '+(e.details||'')).toLowerCase();
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|retryablefetch|network:|err_internet|timeout/.test(txt);
+}
+function isOfflineNow(){ return !!session.offline || (typeof navigator!=='undefined' && navigator.onLine===false); }
+function pendingKey(){ return 'kampusya_pending_appel_'+session.schoolId+'_'+session.acctId; }
+function getPendingAppel(){ try{ return JSON.parse(localStorage.getItem(pendingKey())||'{}') || {}; }catch(e){ return {}; } }
+function setPendingAppel(map){
+  try{
+    if(Object.keys(map).length) localStorage.setItem(pendingKey(), JSON.stringify(map));
+    else localStorage.removeItem(pendingKey());
+  }catch(e){ showToast('Mémoire de l\'appareil pleine : l\'appel risque de ne pas être gardé'); }
+}
+function queueAttendance(rec, studentId){
+  const map = getPendingAppel();
+  const k = rec.classId+'|'+rec.subjectId+'|'+rec.date;
+  const item = map[k] || { classId: rec.classId, subjectId: rec.subjectId, date: rec.date, statuses: {}, duree: null };
+  if(studentId) item.statuses[studentId] = rec.statuses[studentId];
+  else item.duree = rec.duree;
+  item.updatedAt = Date.now() + Math.random();
+  map[k] = item;
+  setPendingAppel(map);
+  scheduleOfflineCacheSave();
+  updateNetBadge();
+  scheduleSync(isOfflineNow() ? 0 : 900);
+}
+function mergePendingAppel(target, map){
+  if(!target.attendance) target.attendance = [];
+  Object.values(map||{}).forEach(p=>{
+    let rec = target.attendance.find(a=>a.classId===p.classId && a.subjectId===p.subjectId && a.date===p.date);
+    if(!rec){ rec = { id: uid('att'), classId: p.classId, subjectId: p.subjectId, date: p.date, statuses: {}, duree: 1 }; target.attendance.push(rec); }
+    if(!rec.statuses) rec.statuses = {};
+    Object.assign(rec.statuses, p.statuses||{});
+    if(p.duree) rec.duree = p.duree;
+  });
+}
+function saveOfflineCache(){
+  if(!session.acctId || session.role==='super') return;
+  const payload = { session: { role: session.role, acctId: session.acctId, schoolId: session.schoolId, fullName: session.fullName }, savedAt: new Date().toISOString() };
+  try{ localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify({ ...payload, db })); }
+  catch(e){
+    // Trop volumineux : on garde l'essentiel pour l'appel et la consultation
+    try{
+      const slim = { ...db, bulletins: [], messages: [], notifications: [], manuels: [], archives: [], school: { ...db.school, logo: null, signature: null } };
+      localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify({ ...payload, db: slim }));
+    }catch(e2){ console.warn('Copie hors connexion impossible', e2); }
+  }
+}
+let offlineCacheTimer = null;
+function scheduleOfflineCacheSave(){ clearTimeout(offlineCacheTimer); offlineCacheTimer = setTimeout(saveOfflineCache, 1500); }
+function readOfflineCache(){ try{ return JSON.parse(localStorage.getItem(OFFLINE_CACHE_KEY)||'null'); }catch(e){ return null; } }
+function clearOfflineCache(){ try{ localStorage.removeItem(OFFLINE_CACHE_KEY); }catch(e){} }
+function startOfflineFromCache(){
+  const c = readOfflineCache();
+  if(!c || !c.db || !c.session || !c.session.acctId){
+    showToast('Pas de connexion internet. Connectez-vous une première fois avec du réseau pour activer le mode hors connexion.');
+    return false;
+  }
+  session = { ...c.session, offline: true };
+  db = c.db; ensureDbDefaults();
+  mergePendingAppel(db, getPendingAppel());
+  if(session.role==='prof') ui.profTab = 'appel';
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+  renderShell();
+  updateNetBadge();
+  showToast(session.role==='prof' ? 'Mode hors connexion : faites l\'appel, il sera envoyé au retour d\'internet' : 'Mode hors connexion : consultation uniquement');
+  return true;
+}
+let syncing = false, syncTimer = null, retryTimer = null;
+function scheduleSync(delay){ clearTimeout(syncTimer); syncTimer = setTimeout(syncPending, delay||0); }
+async function syncPending(){
+  if(syncing || !session.schoolId || session.role==='super') return;
+  const pending = getPendingAppel();
+  const keys = Object.keys(pending);
+  if(!keys.length && !session.offline){ updateNetBadge(); return; }
+  if(navigator.onLine===false){ updateNetBadge(); return; }
+  syncing = true; updateNetBadge('sync');
+  const wasOffline = !!session.offline;
+  try{
+    const { data: { session: authSession } } = await sb.auth.getSession();
+    if(!authSession){ updateNetBadge('auth'); return; }
+    if(keys.length){
+      const { data: row, error } = await sb.from('school_data').select('data').eq('school_id', session.schoolId).maybeSingle();
+      if(error) throw error;
+      if(!row || !row.data) throw new Error('network: données introuvables');
+      const fresh = row.data;
+      const snapshot = JSON.parse(JSON.stringify(pending));
+      mergePendingAppel(fresh, snapshot);
+      const { error: upErr } = await sb.from('school_data').upsert({ school_id: session.schoolId, data: fresh, updated_at: new Date().toISOString() });
+      if(upErr) throw upErr;
+      // On retire de la file uniquement ce qui vient d'être envoyé (un clic pendant l'envoi reste en attente)
+      const now = getPendingAppel();
+      Object.keys(snapshot).forEach(k=>{ if(now[k] && now[k].updatedAt===snapshot[k].updatedAt) delete now[k]; });
+      setPendingAppel(now);
+      if(!wasOffline){
+        const keepSchool = db.school, keepSub = db.subscriptionPayments;
+        db = fresh; db.school = { ...(fresh.school||{}), ...keepSchool }; db.subscriptionPayments = keepSub; ensureDbDefaults();
+        mergePendingAppel(db, now);
+      }
+    }
+    if(wasOffline){
+      // Retour d'internet après un démarrage hors connexion : rechargement complet et propre
+      await loadData();
+      mergePendingAppel(db, getPendingAppel());
+      session.offline = false;
+      renderShell();
+      showToast(keys.length ? 'Connexion rétablie : '+keys.length+' appel(s) synchronisé(s)' : 'Connexion rétablie');
+    }else if(session.role==='prof' && ui.profTab==='appel'){
+      renderMain();
+    }
+    saveOfflineCache();
+    updateNetBadge(keys.length ? 'done' : null);
+    if(Object.keys(getPendingAppel()).length) scheduleSync(400);
+  }catch(e){
+    console.warn('Synchronisation reportée', e);
+    updateNetBadge();
+    clearTimeout(retryTimer); retryTimer = setTimeout(syncPending, 15000);
+  }finally{
+    syncing = false;
+  }
+}
+function updateNetBadge(state){
+  let el = document.getElementById('net-badge');
+  if(!el){
+    el = document.createElement('div'); el.id = 'net-badge';
+    el.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;padding:8px 13px;border-radius:20px;font-size:12.5px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);cursor:pointer;display:none;max-width:calc(100vw - 24px);';
+    el.onclick = ()=>syncPending();
+    document.body.appendChild(el);
+  }
+  if(!session.schoolId || session.role==='super'){ el.style.display='none'; return; }
+  const n = Object.keys(getPendingAppel()).length;
+  const set = (bg, fg, txt)=>{ el.style.background=bg; el.style.color=fg; el.textContent=txt; el.style.display='block'; };
+  clearTimeout(el._hide);
+  if(isOfflineNow()) set('#7A5A16','#fff','● Hors connexion'+(n?' · '+n+' appel(s) en attente':''));
+  else if(state==='sync') set('#1B2A4A','#fff','Synchronisation de l\'appel...');
+  else if(state==='auth') set('#B23A33','#fff','Reconnectez-vous pour envoyer '+n+' appel(s) en attente');
+  else if(n) set('#A87820','#fff', n+' appel(s) en attente · toucher pour envoyer');
+  else if(state==='done'){ set('#2F6B4F','#fff','✓ Appel synchronisé'); el._hide = setTimeout(()=>{ el.style.display='none'; }, 2500); }
+  else el.style.display='none';
+}
+window.addEventListener('online', ()=>{ updateNetBadge(); scheduleSync(800); });
+window.addEventListener('offline', ()=>{ updateNetBadge(); if(session.role==='prof' && ui.profTab==='appel') renderMain(); });
+setInterval(()=>{ if(session.schoolId && session.role!=='super' && (session.offline || Object.keys(getPendingAppel()).length)) syncPending(); }, 30000);
 
 /* ============================================================
    LOGIN
@@ -403,16 +577,18 @@ async function doLogin(){
   btn.disabled = true; btn.textContent = 'Connexion...';
   const { error } = await sb.auth.signInWithPassword({ email: toAuthEmail(emailInput), password });
   btn.disabled = false; btn.textContent = 'Entrer';
-  if(error){ showToast('Identifiant ou mot de passe incorrect'); return; }
+  if(error){ showToast(isNetworkError(error) ? 'Pas de connexion internet. Réessayez dès que le réseau revient.' : 'Identifiant ou mot de passe incorrect'); return; }
   await afterLogin();
 }
 
 // Appelé après une connexion réussie (ou au chargement si une session existe déjà)
 async function afterLogin(){
   const banner = document.getElementById('suspend-banner');
-  const { data: { user } } = await sb.auth.getUser();
-  if(!user){ return; }
+  const { data: { user }, error: uErr } = await sb.auth.getUser();
+  if(!user){ if(isNetworkError(uErr)) startOfflineFromCache(); return; }
   const { data: profile, error: pErr } = await sb.from('profiles').select('*').eq('id', user.id).single();
+  // Coupure réseau : on ne déconnecte surtout pas, on bascule en mode hors connexion
+  if(pErr && isNetworkError(pErr)){ startOfflineFromCache(); return; }
   if(pErr || !profile){
     banner.textContent = 'Aucun profil associé à ce compte. Contactez votre administration.';
     banner.style.display = 'block';
@@ -434,10 +610,14 @@ async function afterLogin(){
       return;
     }
   }
-  await loadData();
+  try{ await loadData(); }
+  catch(e){ if(isNetworkError(e) && startOfflineFromCache()) return; showToast('Chargement impossible — vérifiez votre connexion'); return; }
+  session.offline = false;
+  if(session.role !== 'super'){ mergePendingAppel(db, getPendingAppel()); saveOfflineCache(); }
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='block';
   renderShell();
+  if(session.role !== 'super' && Object.keys(getPendingAppel()).length) scheduleSync(800);
 }
 
 // Fonctionnalité de notifications push (écran verrouillé) retirée à la demande —
@@ -478,7 +658,11 @@ async function submitPasswordChange(){
 }
 
 async function logout(){
-  await sb.auth.signOut();
+  const pend = session.schoolId ? Object.keys(getPendingAppel()).length : 0;
+  if(pend && !confirm(pend+' appel(s) ne sont pas encore synchronisés. Si vous vous déconnectez maintenant, ils seront perdus. Se déconnecter quand même ?')) return;
+  if(pend) localStorage.removeItem(pendingKey());
+  clearOfflineCache();
+  try{ await sb.auth.signOut(); }catch(e){}
   session = { role:null, acctId:null, schoolId:null, fullName:null };
   document.getElementById('login-email').value = '';
   document.getElementById('login-password').value = '';
@@ -586,6 +770,50 @@ function renderAdmin(){
   if(ui.adminTab==='archives') return adminArchives();
 }
 
+function weeklyReportPanelHTML(){
+  const rs = db.reportSettings || {};
+  const enabled = rs.enabled !== false;
+  const emails = (rs.emails||[]).join(', ');
+  return '<div class="panel"><div class="panel-head"><h3>Rapport du lundi</h3>'+
+    '<span class="tag '+(enabled?'green':'red')+'">'+(enabled?'Activé':'Désactivé')+'</span></div>'+
+  '<div class="sub" style="margin-bottom:12px;">Chaque lundi à 7h, un e-mail d\'une page résume la semaine écoulée : absences et élèves à suivre, appels non faits, impayés, notes non saisies par enseignant. Pas besoin d\'ouvrir la plateforme pour savoir où ça coince.</div>'+
+  '<label class="f-check" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;"><input type="checkbox" id="wr-enabled" '+(enabled?'checked':'')+'> Envoyer le rapport chaque lundi</label>'+
+  '<div class="f-group"><label>Destinataires (séparés par des virgules)</label>'+
+    '<input id="wr-emails" value="'+emails.replace(/"/g,'&quot;')+'" placeholder="directeur@ecole.ci, fondateur@ecole.ci"></div>'+
+  '<div class="sub" style="margin-top:6px;">Laissé vide, le rapport part aux comptes administrateurs qui ont une vraie adresse e-mail.</div>'+
+  '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">'+
+    '<button class="btn-sm" onclick="saveReportSettings()">Enregistrer</button>'+
+    '<button class="btn-sm ghost" id="wr-preview-btn" onclick="sendWeeklyReportPreview()">Recevoir un aperçu maintenant</button>'+
+  '</div></div>';
+}
+function readReportSettingsForm(){
+  const raw = document.getElementById('wr-emails').value;
+  const emails = raw.split(/[,;\s]+/).map(e=>e.trim()).filter(Boolean);
+  const bad = emails.filter(e=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if(bad.length){ showToast('Adresse invalide : '+bad[0]); return null; }
+  return { enabled: document.getElementById('wr-enabled').checked, emails };
+}
+function saveReportSettings(){
+  const rs = readReportSettingsForm(); if(!rs) return;
+  db.reportSettings = rs;
+  saveData(); renderMain(); showToast(rs.enabled ? 'Rapport du lundi activé' : 'Rapport du lundi désactivé');
+}
+async function sendWeeklyReportPreview(){
+  const rs = readReportSettingsForm(); if(!rs) return;
+  db.reportSettings = rs; await saveData();
+  const btn = document.getElementById('wr-preview-btn'); if(btn){ btn.disabled = true; btn.textContent = 'Envoi...'; }
+  try{
+    const { data: { session: authSession } } = await sb.auth.getSession();
+    const res = await fetch('/.netlify/functions/send-weekly-report-now', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ schoolId: session.schoolId, requesterToken: authSession ? authSession.access_token : null })
+    });
+    const txt = await res.text();
+    if(!res.ok){ showToast(txt); }
+    else { const r = JSON.parse(txt); showToast('Aperçu envoyé à '+r.to.join(', ')); }
+  }catch(e){ showToast('Erreur réseau — vérifiez que la fonction est bien déployée'); }
+  if(btn){ btn.disabled = false; btn.textContent = 'Recevoir un aperçu maintenant'; }
+}
 function adminOverview(){
   const mode = db.school.periodeMode === 'semestre' ? 'semestre' : 'trimestre';
   return '<div class="page-head"><div><h1>Tableau de bord</h1><div class="sub">'+db.school.name+' — Année '+db.school.year+'</div></div></div>'+
@@ -611,6 +839,7 @@ function adminOverview(){
       '<td><span class="tag '+(p.status==='confirme'?'green':'amber')+'">'+(p.status==='confirme'?'Confirmé':'En attente de vérification')+'</span></td></tr>').join('')+
     '</tbody></table></div>' : '')+
   '</div>'+
+  (hasAccess('finances') ? weeklyReportPanelHTML() : '')+
   '<div class="panel"><div class="panel-head"><h3>Identité de l\'établissement</h3></div>'+
   '<div class="sub" style="margin-bottom:14px;">Le logo et le cachet/signature apparaîtront sur les bulletins et les factures générés.</div>'+
   '<div class="form-grid">'+
@@ -3254,6 +3483,7 @@ function profAppel(){
     '<button class="btn-xs" onclick="ui.appelDate=\''+tom.toISOString().slice(0,10)+'\'; renderMain();">Lendemain &rarr;</button>'+
     '</div></div>'+
   '<div class="sub" style="margin-bottom:10px;">Vous pouvez faire l\'appel pour une date passée, le jour même, ou anticiper une date future.</div>'+
+  (isOfflineNow() ? '<div style="background:#FBF1DE;border:1px solid #E8C98A;color:#7A5A16;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:12px;"><b>Hors connexion.</b> L\'appel est gardé sur cet appareil et sera envoyé automatiquement dès le retour d\'internet. Ne vous déconnectez pas d\'ici là.</div>' : '')+
   '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">'+
     '<label style="font-size:13px;font-weight:600;color:var(--gray);">Durée du cours (heures)</label>'+
     '<input type="number" min="0.5" step="0.5" value="'+duree+'" style="width:80px;padding:7px 9px;border:1.5px solid var(--line);border-radius:7px;" onchange="setAttendanceDuree(this.value)">'+
@@ -3278,12 +3508,12 @@ function ensureAttendanceRecord(){
 function setAttendanceDuree(value){
   const rec = ensureAttendanceRecord();
   rec.duree = Math.max(0.5, Number(value) || 1);
-  saveData(); renderMain();
+  queueAttendance(rec, null); renderMain();
 }
 function setAttendance(studentId, status){
   const rec = ensureAttendanceRecord();
   rec.statuses[studentId] = status;
-  saveData(); renderMain();
+  queueAttendance(rec, studentId); renderMain();
 }
 
 // Titre individuel : "Maître"/"Maîtresse" au primaire (selon la civilité), "Professeur" ailleurs
@@ -4391,9 +4621,13 @@ if('serviceWorker' in navigator){
 (async function init(){
   const verifParam = new URLSearchParams(location.search).get('verif');
   if(verifParam){ showReceiptVerification(verifParam); return; }
-  const { data: { session: authSession } } = await sb.auth.getSession();
+  let authSession = null, sessErr = null;
+  try{ const r = await sb.auth.getSession(); authSession = r.data.session; sessErr = r.error; }catch(e){ sessErr = e; }
   if(authSession){
     await afterLogin();
+  }else if(isNetworkError(sessErr) || navigator.onLine===false){
+    // Pas de réseau au démarrage : on reprend la dernière copie gardée sur l'appareil
+    if(readOfflineCache()) startOfflineFromCache();
   }
   // Sinon : l'écran de connexion (affiché par défaut dans le HTML) reste visible.
 })();
