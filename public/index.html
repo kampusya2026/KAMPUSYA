@@ -193,6 +193,62 @@ tr:last-child td{border-bottom:none;}
   .stat-card .n{font-size:24px;}
   .btn-primary,.btn-sm{font-size:13.5px;}
 }
+
+/* ===== Finances façon Wave ===== */
+.wv-hero{background:linear-gradient(160deg,#1B2A4A 0%,#24365E 100%);color:#fff;border-radius:22px;padding:26px 24px 22px;margin-bottom:18px;position:relative;overflow:hidden;}
+.wv-hero::after{content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(201,149,44,.14);}
+.wv-label{font-size:13px;color:#C9D1E0;display:flex;align-items:center;gap:8px;}
+.wv-eye{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:999px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+.wv-big{font-family:var(--font-serif,Georgia,serif);font-size:44px;font-weight:700;letter-spacing:-.02em;margin:6px 0 14px;line-height:1.05;position:relative;z-index:1;}
+.wv-big small{font-size:20px;font-weight:600;color:#E9C77F;margin-left:4px;}
+.wv-mini{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:#C9D1E0;position:relative;z-index:1;}
+.wv-mini b{display:block;font-size:17px;color:#fff;margin-top:2px;}
+.wv-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px;}
+.wv-act{border:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:9px;cursor:pointer;font-weight:700;font-size:14px;color:var(--ink,#1B2A4A);transition:transform .15s, box-shadow .15s;min-height:96px;}
+.wv-act:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(27,42,74,.1);}
+.wv-ico{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+.wv-feed{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 6px 10px;}
+.wv-day{font-size:12px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;padding:14px 12px 6px;}
+.wv-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;cursor:pointer;width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit;}
+.wv-row:hover{background:#F7F5EF;}
+.wv-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;}
+.wv-av.in{background:#E3F0E8;color:#2F6B4F;} .wv-av.out{background:#F6E1DF;color:#B23A33;}
+.wv-main{flex:1;min-width:0;} .wv-name{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wv-sub{font-size:12.5px;color:var(--gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wv-amt{font-weight:700;font-size:15px;white-space:nowrap;} .wv-amt.in{color:#2F6B4F;} .wv-amt.out{color:#B23A33;}
+.wv-annule{text-decoration:line-through;color:var(--gray)!important;}
+/* Feuille (bottom sheet) */
+#fin-sheet .sh-back{position:fixed;inset:0;background:rgba(14,20,36,.55);z-index:3000;display:flex;align-items:flex-end;justify-content:center;}
+#fin-sheet .sh-back.anim{animation:shFade .15s ease;} #fin-sheet .sh-back.anim .sh{animation:shUp .22s cubic-bezier(.2,.8,.2,1);}
+#fin-sheet .sh{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px 22px 26px;}
+@media(min-width:700px){ #fin-sheet .sh-back{align-items:center;} #fin-sheet .sh{border-radius:24px;} }
+@keyframes shUp{from{transform:translateY(40px);opacity:.4;}to{transform:none;opacity:1;}} @keyframes shFade{from{opacity:0;}to{opacity:1;}}
+.sh-grab{width:44px;height:5px;border-radius:3px;background:#DDD8CB;margin:4px auto 12px;}
+.sh-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.sh-top h3{margin:0;font-size:19px;}
+.sh-x{border:0;background:#F2EFE6;width:40px;height:40px;border-radius:50%;font-size:22px;cursor:pointer;color:#1B2A4A;}
+.sh-steps{display:flex;gap:6px;margin-bottom:16px;} .sh-steps span{flex:1;height:4px;border-radius:2px;background:#ECE8DC;} .sh-steps span.on{background:#C9952C;}
+.sh-search{width:100%;box-sizing:border-box;padding:15px 16px;border:2px solid var(--line);border-radius:14px;font-size:16px;outline:none;} .sh-search:focus{border-color:#C9952C;}
+.sh-list{margin-top:10px;display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto;}
+.sh-amount{width:100%;box-sizing:border-box;border:0;border-bottom:2px solid var(--line);font-size:40px;font-weight:700;text-align:center;padding:8px 0;outline:none;color:#1B2A4A;background:none;} .sh-amount:focus{border-color:#C9952C;}
+.sh-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;}
+.sh-chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;color:#1B2A4A;}
+.sh-chip.on{background:#1B2A4A;color:#fff;border-color:#1B2A4A;}
+.sh-lbl{font-size:12.5px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 6px;}
+.sh-input{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:15px;}
+.sh-go{width:100%;border:0;border-radius:16px;background:#C9952C;color:#1B2A4A;font-weight:800;font-size:17px;padding:17px;margin-top:20px;cursor:pointer;min-height:56px;}
+.sh-go.dark{background:#1B2A4A;color:#fff;} .sh-go.light{background:#F2EFE6;color:#1B2A4A;margin-top:10px;} .sh-go.wa{background:#25D366;color:#073B1E;}
+.sh-go:disabled{opacity:.45;cursor:not-allowed;}
+.sh-stu{display:flex;align-items:center;gap:12px;background:#F7F5EF;border-radius:14px;padding:12px 14px;}
+.sh-ok{width:84px;height:84px;border-radius:50%;background:#E3F0E8;color:#2F6B4F;display:flex;align-items:center;justify-content:center;margin:6px auto 12px;animation:pop .35s cubic-bezier(.2,1.4,.4,1);}
+@keyframes pop{from{transform:scale(.4);}to{transform:scale(1);}}
+.sh-center{text-align:center;} .sh-big{font-size:34px;font-weight:800;color:#1B2A4A;margin:2px 0;}
+/* Caisse du jour */
+.cj-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:14px;}
+.cj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0;}
+@media(max-width:620px){ .cj-grid{grid-template-columns:1fr;} .wv-big{font-size:36px;} }
+.cj-cell{background:#F7F5EF;border-radius:12px;padding:12px;} .cj-cell span{font-size:12.5px;color:var(--gray);} .cj-cell b{display:block;font-size:19px;margin-top:3px;}
+.cj-ecart{border-radius:12px;padding:12px 14px;font-weight:700;margin-top:10px;}
 </style>
 </head>
 <body>
@@ -287,7 +343,7 @@ let ui = { adminTab:'overview', adminAcctTab:'profs', profTab:'appel', eleveTab:
            editClassId:null, editSubjectId:null, selectedStudents:[], eleveClassFilter:'', openArchiveIdx:null,
            eleveCahierSubject:null, eleveProgSubject:null, eleveNotesSubject:null,
            bulletinClass:null, bulletinPeriode:null,
-           financeTab:'scolarite', financeClassFilter:'', payScolariteId:null, financeFactureType:'eleve',
+           financeTab:'accueil', financeClassFilter:'', payScolariteId:null, financeFactureType:'eleve',
            trancheClass:null, detailScolariteId:null, paySalaireId:null, relanceClassFilter:'',
            manuelClass:null, manuelSubject:null, eleveManuelSubject:null,
            stagesTab:'suivi', stageClassFilter:'', editStageId:null };
@@ -2467,10 +2523,12 @@ function studentEnRetard(studentId, classId){
   return (sc.fraisTotal - paidFor(studentId)) > 0 && sc.echeance < todayISO();
 }
 function adminFinances(){
-  if(ui.financeTab===undefined) ui.financeTab='scolarite';
-  return '<div class="page-head"><div><h1>Finances</h1><div class="sub">Scolarité, tranches, salaires, factures et trésorerie de l\'établissement</div></div>'+
+  if(ui.financeTab===undefined) ui.financeTab='accueil';
+  return '<div class="page-head"><div><h1>Finances</h1><div class="sub">Encaissements, dépenses, scolarité et caisse</div></div>'+
   '<button class="btn-sm ghost" onclick="exportFinanceExcel()">Exporter en Excel</button></div>'+
   '<div class="subtabs">'+
+    '<button class="subtab '+(ui.financeTab==='accueil'?'active':'')+'" onclick="ui.financeTab=\'accueil\';renderMain();">Accueil</button>'+
+    '<button class="subtab '+(ui.financeTab==='caisse'?'active':'')+'" onclick="ui.financeTab=\'caisse\';renderMain();">Caisse du jour</button>'+
     '<button class="subtab '+(ui.financeTab==='scolarite'?'active':'')+'" onclick="ui.financeTab=\'scolarite\';renderMain();">Scolarité</button>'+
     '<button class="subtab '+(ui.financeTab==='tranches'?'active':'')+'" onclick="ui.financeTab=\'tranches\';renderMain();">Tranches</button>'+
     '<button class="subtab '+(ui.financeTab==='relances'?'active':'')+'" onclick="ui.financeTab=\'relances\';renderMain();">Relances</button>'+
@@ -2478,12 +2536,362 @@ function adminFinances(){
     '<button class="subtab '+(ui.financeTab==='factures'?'active':'')+'" onclick="ui.financeTab=\'factures\';renderMain();">Factures</button>'+
     '<button class="subtab '+(ui.financeTab==='tresorerie'?'active':'')+'" onclick="ui.financeTab=\'tresorerie\';renderMain();">Trésorerie</button>'+
   '</div>'+
-  (ui.financeTab==='scolarite' ? adminFinanceScolarite()
+  (ui.financeTab==='accueil' ? finAccueil()
+   : ui.financeTab==='caisse' ? finCaisse()
+   : ui.financeTab==='scolarite' ? adminFinanceScolarite()
    : ui.financeTab==='tranches' ? adminFinanceTranches()
    : ui.financeTab==='relances' ? adminFinanceRelances()
    : ui.financeTab==='salaires' ? adminFinanceSalaires()
    : ui.financeTab==='factures' ? adminFinanceFactures()
    : adminFinanceTresorerie());
+}
+
+
+/* ============================================================
+   FINANCES FAÇON WAVE : accueil, encaisser, dépense, caisse du jour
+   ============================================================ */
+const PAY_MODES = ['Espèces','Wave','Orange Money','MTN MoMo','Moov Money','Virement','Chèque'];
+const DEP_CATS = ['Fournitures','Électricité et eau','Loyer','Entretien','Transport','Communication','Autre'];
+function fcfa(n){ return Math.round(n||0).toLocaleString('fr-FR')+' F'; }
+function finHidden(){ try{ return localStorage.getItem('kp_fin_hide')==='1'; }catch(e){ return false; } }
+function toggleFinHide(){ try{ localStorage.setItem('kp_fin_hide', finHidden()?'0':'1'); }catch(e){} renderMain(); }
+function masked(n){ return finHidden() ? '••••• F' : fcfa(n); }
+function initials(name){ return (name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join(''); }
+function hhmm(iso){ if(!iso) return ''; const d=new Date(iso); return isNaN(d)?'':d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); }
+function dayLabel(iso){
+  const t=todayISO(); const y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+  if(iso===t) return "Aujourd'hui"; if(iso===y) return 'Hier';
+  const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+function totalResteARecouvrer(){
+  return db.students.reduce((s,stu)=>s+Math.max(totalDuFor(stu.id, stu.classId)-paidFor(stu.id),0),0);
+}
+function nextDueFor(stu){
+  // Montant proposé : le reste de la tranche en cours, sinon tout le reste
+  const reste = Math.max(totalDuFor(stu.id, stu.classId) - paidFor(stu.id), 0);
+  const tr = classTranches(stu.classId);
+  if(tr.length){
+    const st = studentTrancheStatus(stu.id, stu.classId);
+    const paye = paidFor(stu.id); let cumul = 0;
+    for(const t of st){ cumul += t.montant; if(t.statut!=='payee') return { label: t.label, montant: Math.min(cumul - paye, reste), reste }; }
+  }
+  return { label: null, montant: reste, reste };
+}
+function payForTresorerie(e){ return db.finance.paiementsScolarite.find(p=>p.tresorerieId===e.id); }
+
+function finAccueil(){
+  const month = todayISO().slice(0,7);
+  const entries = (db.finance.tresorerie||[]);
+  const entreesMois = entries.filter(e=>e.sens==='entree' && (e.date||'').slice(0,7)===month).reduce((s,e)=>s+e.montant,0);
+  const sortiesMois = entries.filter(e=>e.sens==='sortie' && (e.date||'').slice(0,7)===month).reduce((s,e)=>s+e.montant,0);
+  const today = todayISO();
+  const entreesJour = entries.filter(e=>e.sens==='entree' && e.date===today).reduce((s,e)=>s+e.montant,0);
+  const feed = entries.slice().sort((a,b)=>((b.date||'')+(b.createdAt||'')).localeCompare((a.date||'')+(a.createdAt||''))).slice(0,40);
+  let lastDay = null;
+  const eye = finHidden()
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A10 10 0 0112 5c5 0 9 4.5 10 7a13 13 0 01-3.2 4.2M6.1 6.1C3.9 7.6 2.5 9.7 2 12c1 2.5 5 7 10 7 1.7 0 3.2-.4 4.6-1.1"/></svg>'
+    : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const ico = (bg, fg, path)=>'<span class="wv-ico" style="background:'+bg+';color:'+fg+';"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg></span>';
+  return '<div class="wv-hero">'+
+      '<div class="wv-label">Encaissé ce mois <button class="wv-eye" onclick="toggleFinHide()" aria-label="'+(finHidden()?'Afficher':'Masquer')+' les montants">'+eye+'</button></div>'+
+      '<div class="wv-big">'+(finHidden()?'•••••':Math.round(entreesMois).toLocaleString('fr-FR'))+'<small>F CFA</small></div>'+
+      '<div class="wv-mini">'+
+        '<div>Aujourd\'hui<b>'+masked(entreesJour)+'</b></div>'+
+        '<div>Dépenses du mois<b>'+masked(sortiesMois)+'</b></div>'+
+        '<div>Reste à recouvrer<b style="color:#F3B8B1;">'+masked(totalResteARecouvrer())+'</b></div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="wv-actions">'+
+      '<button class="wv-act" onclick="openFinSheet(\'encaisser\')">'+ico('#E3F0E8','#2F6B4F','<path d="M12 19V5M5 12l7 7 7-7"/>')+'Encaisser</button>'+
+      '<button class="wv-act" onclick="openFinSheet(\'depense\')">'+ico('#F6E1DF','#B23A33','<path d="M12 5v14M5 12l7-7 7 7"/>')+'Dépense</button>'+
+      '<button class="wv-act" onclick="ui.financeTab=\'relances\';renderMain();">'+ico('#FBF1DE','#A87820','<path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>')+'Relancer</button>'+
+    '</div>'+
+    '<div class="wv-feed">'+
+    (feed.length ? feed.map(e=>{
+      let head = '';
+      if(e.date!==lastDay){ lastDay = e.date; head = '<div class="wv-day">'+dayLabel(e.date)+'</div>'; }
+      const isIn = e.sens==='entree';
+      const pay = isIn ? payForTresorerie(e) : null;
+      const sub = (e.description||categorieLabel(e.categorie)) + (e.createdAt ? ' · '+hhmm(e.createdAt) : '');
+      return head+'<button class="wv-row" onclick="openFinSheet(\'detail\',\''+e.id+'\')">'+
+        '<span class="wv-av '+(isIn?'in':'out')+'">'+(e.tiers?initials(e.tiers):(isIn?'+':'−'))+'</span>'+
+        '<span class="wv-main"><span class="wv-name" style="display:block;">'+(e.tiers||categorieLabel(e.categorie))+'</span><span class="wv-sub" style="display:block;">'+sub+'</span></span>'+
+        '<span class="wv-amt '+(isIn?'in':'out')+'">'+(finHidden()?'•••':(isIn?'+':'−')+fcfa(e.montant))+'</span></button>';
+    }).join('') : '<div class="empty" style="padding:28px;">Aucune opération pour le moment. Commencez par « Encaisser ».</div>')+
+    (entries.length>40 ? '<div style="text-align:center;padding:8px;"><button class="btn-xs" onclick="ui.financeTab=\'tresorerie\';renderMain();">Voir toutes les opérations</button></div>' : '')+
+    '</div>';
+}
+
+/* ---------- Feuille d'action (bottom sheet) ---------- */
+let finSheet = null;
+function openFinSheet(type, ref){
+  if(type==='encaisser') finSheet = { type, step:1, q:'', studentId:null, montant:'', mode:'Espèces', phone:'' };
+  else if(type==='depense') finSheet = { type, montant:'', cat:'Fournitures', tiers:'', note:'', mode:'Espèces', date: todayISO() };
+  else if(type==='detail') finSheet = { type, entryId: ref };
+  const wasOpen = !!document.querySelector('#fin-sheet .sh-back');
+  finSheet._anim = !wasOpen;
+  renderFinSheet();
+}
+function closeFinSheet(){ finSheet = null; renderFinSheet(); }
+function renderFinSheet(){
+  let host = document.getElementById('fin-sheet');
+  if(!host){ host = document.createElement('div'); host.id='fin-sheet'; document.body.appendChild(host); }
+  if(!finSheet){ host.innerHTML=''; document.body.style.overflow=''; return; }
+  document.body.style.overflow='hidden';
+  const top = (t)=>'<div class="sh-grab"></div><div class="sh-top"><h3>'+t+'</h3><button class="sh-x" onclick="closeFinSheet()" aria-label="Fermer">×</button></div>';
+  let body = '';
+  const f = finSheet;
+  if(f.type==='encaisser'){
+    const steps = '<div class="sh-steps">'+[1,2,3].map(i=>'<span class="'+(i<=f.step?'on':'')+'"></span>').join('')+'</div>';
+    if(f.step===1){
+      body = top('Encaisser')+steps+
+        '<label class="sh-lbl" for="sh-q" style="display:block;margin-top:0;">Quel élève ?</label>'+
+        '<input id="sh-q" class="sh-search" placeholder="Tapez un nom" autocomplete="off" value="'+(f.q||'').replace(/"/g,'&quot;')+'" oninput="finSheet.q=this.value; finSearchResults();">'+
+        '<div class="sh-list" id="sh-results">'+finSearchHTML(f.q)+'</div>';
+    }else if(f.step===2){
+      const stu = db.students.find(s=>s.id===f.studentId); const cls = db.classes.find(c=>c.id===stu.classId);
+      const nd = nextDueFor(stu);
+      body = top('Encaisser')+steps+
+        '<div class="sh-stu"><span class="wv-av in">'+initials(stu.name)+'</span><div style="flex:1;min-width:0;"><b>'+stu.name+'</b><div class="wv-sub">'+(cls?cls.name:'')+' · reste '+fcfa(nd.reste)+'</div></div>'+
+        '<button class="btn-xs" onclick="finSheet.step=1; renderFinSheet();">Changer</button></div>'+
+        '<label class="sh-lbl" for="sh-m" style="display:block;">Montant reçu (F CFA)</label>'+
+        '<input id="sh-m" class="sh-amount" inputmode="numeric" placeholder="0" value="'+(f.montant?Number(f.montant).toLocaleString('fr-FR'):'')+'" oninput="finAmountInput(this)">'+
+        '<div class="sh-chips">'+
+          (nd.label && nd.montant>0 ? '<button class="sh-chip" onclick="finSetAmount('+nd.montant+')">'+nd.label+' · '+fcfa(nd.montant)+'</button>' : '')+
+          (nd.reste>0 && nd.reste!==nd.montant ? '<button class="sh-chip" onclick="finSetAmount('+nd.reste+')">Tout solder · '+fcfa(nd.reste)+'</button>' : '')+
+          (nd.reste>0 && !nd.label ? '<button class="sh-chip" onclick="finSetAmount('+nd.reste+')">Tout solder · '+fcfa(nd.reste)+'</button>' : '')+
+        '</div>'+
+        '<div class="sh-lbl">Mode de paiement</div>'+
+        '<div class="sh-chips" style="margin-top:4px;">'+PAY_MODES.map(m=>'<button class="sh-chip '+(f.mode===m?'on':'')+'" onclick="finSheet.mode=\''+m+'\'; renderFinSheet();">'+m+'</button>').join('')+'</div>'+
+        '<label class="sh-lbl" for="sh-ph" style="display:block;">WhatsApp du parent (facultatif)</label>'+
+        '<input id="sh-ph" class="sh-input" inputmode="tel" placeholder="Ex. 07 00 00 00 00" value="'+(f.phone||stu.parentPhone||'').replace(/"/g,'&quot;')+'" oninput="finSheet.phone=this.value">'+
+        '<button class="sh-go" id="sh-go" '+(Number(f.montant)>0?'':'disabled')+' onclick="finConfirmEncaisser()">Encaisser '+(Number(f.montant)>0?fcfa(f.montant):'')+'</button>';
+    }else{
+      const pay = db.finance.paiementsScolarite.find(p=>p.id===f.payId);
+      const stu = db.students.find(s=>s.id===pay.studentId);
+      const reste = Math.max(totalDuFor(stu.id, stu.classId)-paidFor(stu.id),0);
+      body = top('Paiement enregistré')+steps+
+        '<div class="sh-center"><div class="sh-ok"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>'+
+        '<div class="sh-big">'+fcfa(pay.montant)+'</div><div>reçu de <b>'+stu.name+'</b> · '+pay.mode+'</div>'+
+        '<div class="wv-sub" style="margin-top:6px;">Reçu N° '+pay.numero+' · reste à payer '+fcfa(reste)+'</div></div>'+
+        '<button class="sh-go wa" onclick="waRecu(\''+pay.id+'\')">Envoyer sur WhatsApp</button>'+
+        '<button class="sh-go dark" onclick="downloadRecuPDF(\''+pay.id+'\')">Télécharger le reçu PDF</button>'+
+        '<button class="sh-go light" onclick="openFinSheet(\'encaisser\')">Nouvel encaissement</button>';
+    }
+  }else if(f.type==='depense'){
+    body = top('Nouvelle dépense')+
+      '<label class="sh-lbl" for="sh-m" style="display:block;margin-top:0;">Montant (F CFA)</label>'+
+      '<input id="sh-m" class="sh-amount" inputmode="numeric" placeholder="0" value="'+(f.montant?Number(f.montant).toLocaleString('fr-FR'):'')+'" oninput="finAmountInput(this)">'+
+      '<div class="sh-lbl">Pour quoi ?</div>'+
+      '<div class="sh-chips" style="margin-top:4px;">'+DEP_CATS.map(c=>'<button class="sh-chip '+(f.cat===c?'on':'')+'" onclick="finSheet.cat=\''+c.replace(/'/g,"\\'")+'\'; renderFinSheet();">'+c+'</button>').join('')+'</div>'+
+      '<div class="sh-lbl">Payé comment ?</div>'+
+      '<div class="sh-chips" style="margin-top:4px;">'+PAY_MODES.map(m=>'<button class="sh-chip '+(f.mode===m?'on':'')+'" onclick="finSheet.mode=\''+m+'\'; renderFinSheet();">'+m+'</button>').join('')+'</div>'+
+      '<label class="sh-lbl" for="sh-t" style="display:block;">Payé à (facultatif)</label>'+
+      '<input id="sh-t" class="sh-input" placeholder="Ex. Librairie de France" value="'+(f.tiers||'').replace(/"/g,'&quot;')+'" oninput="finSheet.tiers=this.value">'+
+      '<label class="sh-lbl" for="sh-n" style="display:block;">Note (facultatif)</label>'+
+      '<input id="sh-n" class="sh-input" placeholder="Ex. Craies et cahiers" value="'+(f.note||'').replace(/"/g,'&quot;')+'" oninput="finSheet.note=this.value">'+
+      '<button class="sh-go dark" id="sh-go" '+(Number(f.montant)>0?'':'disabled')+' onclick="finConfirmDepense()">Enregistrer la dépense '+(Number(f.montant)>0?fcfa(f.montant):'')+'</button>';
+  }else if(f.type==='detail'){
+    const e = (db.finance.tresorerie||[]).find(x=>x.id===f.entryId);
+    if(!e){ finSheet=null; return renderFinSheet(); }
+    const pay = e.sens==='entree' ? payForTresorerie(e) : null;
+    const isIn = e.sens==='entree';
+    body = top(isIn?'Entrée':'Dépense')+
+      '<div class="sh-center"><div class="sh-big" style="color:'+(isIn?'#2F6B4F':'#B23A33')+';">'+(isIn?'+':'−')+fcfa(e.montant)+'</div>'+
+      '<div><b>'+(e.tiers||categorieLabel(e.categorie))+'</b></div>'+
+      '<div class="wv-sub" style="margin-top:4px;">'+dayLabel(e.date)+(e.createdAt?' à '+hhmm(e.createdAt):'')+(e.mode?' · '+e.mode:'')+'</div>'+
+      '<div class="wv-sub">'+(e.description||'')+'</div></div>'+
+      (pay && !pay.annule ? '<button class="sh-go wa" onclick="waRecu(\''+pay.id+'\')">Envoyer le reçu sur WhatsApp</button>'+
+         '<button class="sh-go dark" onclick="downloadRecuPDF(\''+pay.id+'\')">Télécharger le reçu PDF</button>' : '')+
+      (pay && pay.annule ? '<div class="cj-ecart" style="background:#F6E1DF;color:#B23A33;text-align:center;">Paiement annulé</div>' : '')+
+      '<button class="sh-go light" onclick="closeFinSheet()">Fermer</button>';
+  }
+  const anim = f._anim ? ' anim' : ''; f._anim = false;
+  host.innerHTML = '<div class="sh-back'+anim+'" onclick="if(event.target===this)closeFinSheet()"><div class="sh" role="dialog" aria-modal="true">'+body+'</div></div>';
+  const q = document.getElementById('sh-q'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); }
+  const m = document.getElementById('sh-m'); if(m && !Number(f.montant)) m.focus();
+}
+function finSearchHTML(q){
+  q = (q||'').trim().toLowerCase();
+  let list = db.students;
+  if(q) list = list.filter(s=>s.name.toLowerCase().includes(q) || (db.classes.find(c=>c.id===s.classId)||{name:''}).name.toLowerCase().includes(q));
+  else list = list.filter(s=>studentEnRetard(s.id, s.classId)).concat(list.filter(s=>!studentEnRetard(s.id, s.classId)));
+  list = list.slice(0, 12);
+  if(!list.length) return '<div class="empty" style="padding:16px;">Aucun élève trouvé.</div>';
+  return (q?'':'<div class="wv-day" style="padding-left:4px;">En retard en premier</div>')+list.map(s=>{
+    const cls = db.classes.find(c=>c.id===s.classId);
+    const reste = Math.max(totalDuFor(s.id, s.classId)-paidFor(s.id),0);
+    const late = studentEnRetard(s.id, s.classId);
+    return '<button class="wv-row" onclick="finPickStudent(\''+s.id+'\')"><span class="wv-av in">'+initials(s.name)+'</span>'+
+      '<span class="wv-main"><span class="wv-name" style="display:block;">'+s.name+'</span><span class="wv-sub" style="display:block;">'+(cls?cls.name:'')+'</span></span>'+
+      '<span class="wv-amt" style="color:'+(late?'#B23A33':reste?'#1B2A4A':'#2F6B4F')+';font-size:13.5px;">'+(reste?fcfa(reste):'Soldé')+'</span></button>';
+  }).join('');
+}
+function finSearchResults(){ const r=document.getElementById('sh-results'); if(r) r.innerHTML = finSearchHTML(finSheet.q); }
+function finPickStudent(id){
+  const stu = db.students.find(s=>s.id===id);
+  finSheet.studentId = id; finSheet.step = 2;
+  finSheet.montant = String(nextDueFor(stu).montant||'');
+  finSheet.phone = stu.parentPhone || '';
+  renderFinSheet();
+}
+function finAmountInput(el){
+  const digits = el.value.replace(/\D/g,'').slice(0,10);
+  finSheet.montant = digits;
+  el.value = digits ? Number(digits).toLocaleString('fr-FR') : '';
+  const go = document.getElementById('sh-go');
+  if(go){ go.disabled = !(Number(digits)>0);
+    go.textContent = (finSheet.type==='depense'?'Enregistrer la dépense ':'Encaisser ')+(Number(digits)>0?fcfa(digits):''); }
+}
+function finSetAmount(n){ finSheet.montant = String(n); renderFinSheet(); }
+function finConfirmEncaisser(){
+  const f = finSheet; const montant = Number(f.montant);
+  const stu = db.students.find(s=>s.id===f.studentId);
+  if(!stu || !(montant>0)) return;
+  const reste = Math.max(totalDuFor(stu.id, stu.classId)-paidFor(stu.id),0);
+  if(reste>0 && montant>reste && !confirm('Ce montant dépasse le reste à payer ('+fcfa(reste)+'). Encaisser quand même ?')) return;
+  const phone = (f.phone||'').trim();
+  if(phone) stu.parentPhone = phone;
+  const createdAt = new Date().toISOString();
+  const trId = uid('tr');
+  const pay = { id: uid('psc'), studentId: stu.id, year: db.school.year, montant, date: todayISO(), mode: f.mode, tresorerieId: trId,
+    numero: nextReceiptNumber(), verifCode: randomVerifCode(), encaissePar: session.fullName || 'Administration', encaisseParId: session.acctId, createdAt };
+  db.finance.paiementsScolarite.push(pay);
+  db.finance.tresorerie.push({ id: trId, date: pay.date, sens:'entree', categorie:'scolarite', tiers: stu.name, montant, mode: f.mode,
+    description: 'Scolarité · '+f.mode+' · reçu '+pay.numero, createdAt, createdById: session.acctId });
+  saveData();
+  finSheet.payId = pay.id; finSheet.step = 3;
+  renderFinSheet(); renderMain();
+}
+function finConfirmDepense(){
+  const f = finSheet; const montant = Number(f.montant);
+  if(!(montant>0)) return;
+  db.finance.tresorerie.push({ id: uid('tr'), date: f.date || todayISO(), sens:'sortie', categorie:'fournisseur', tiers: (f.tiers||'').trim() || f.cat, montant, mode: f.mode,
+    description: f.cat+(f.note?' · '+f.note.trim():'')+' · '+f.mode, depCat: f.cat, createdAt: new Date().toISOString(), createdById: session.acctId, createdBy: session.fullName||'Administration' });
+  saveData(); closeFinSheet(); renderMain(); showToast('Dépense de '+fcfa(montant)+' enregistrée');
+}
+
+/* ---------- WhatsApp (lien gratuit, sans API) ---------- */
+function waNumber(raw){
+  let d = String(raw||'').replace(/\D/g,'');
+  if(!d) return '';
+  if(d.startsWith('00')) d = d.slice(2);
+  if(d.length===10 && d[0]==='0') d = '225'+d;      // numéro ivoirien local
+  return d;
+}
+function openWhatsApp(phone, text){
+  const n = waNumber(phone);
+  window.open('https://wa.me/'+(n||'')+'?text='+encodeURIComponent(text), '_blank', 'noopener');
+}
+function parentPhoneFor(stu){
+  if(stu.parentPhone) return stu.parentPhone;
+  const par = db.parents.find(p=>p.studentIds.includes(stu.id));
+  return par && par.phone ? par.phone : '';
+}
+function waRecu(payId){
+  const pay = db.finance.paiementsScolarite.find(p=>p.id===payId); if(!pay) return;
+  if(ensureReceiptIdentity(pay)) saveData();
+  const stu = db.students.find(s=>s.id===pay.studentId) || {name:'',classId:null};
+  const cls = db.classes.find(c=>c.id===stu.classId);
+  const reste = stu.id ? Math.max(totalDuFor(stu.id, stu.classId)-paidFor(stu.id),0) : 0;
+  const d = new Date(pay.date+'T00:00:00').toLocaleDateString('fr-FR');
+  const text = 'Bonjour,\n\nNous confirmons la réception de '+fcfa(pay.montant)+' ('+pay.mode+') pour la scolarité de '+stu.name+(cls?' ('+cls.name+')':'')+', le '+d+'.\n'+
+    'Reçu N° '+pay.numero+'.\n'+(reste>0?'Reste à payer : '+fcfa(reste)+'.\n':'La scolarité est soldée. Merci !\n')+
+    '\nVérifiez ce reçu : '+receiptVerifyURL(pay)+'\n\n'+(db.school.name||'');
+  openWhatsApp(parentPhoneFor(stu), text);
+}
+function waRelance(studentId){
+  const stu = db.students.find(s=>s.id===studentId); if(!stu) return;
+  const cls = db.classes.find(c=>c.id===stu.classId);
+  const reste = Math.max(totalDuFor(stu.id, stu.classId)-paidFor(stu.id),0);
+  const text = 'Bonjour,\n\nSauf erreur de notre part, il reste '+fcfa(reste)+' à régler pour la scolarité de '+stu.name+(cls?' ('+cls.name+')':'')+'.\n'+
+    'Merci de passer à l\'économat ou de nous contacter pour convenir d\'un arrangement.\n\n'+(db.school.name||'');
+  db.finance.relances.push({ id: uid('rel'), studentId, studentName: stu.name, date: todayISO(), montantDu: reste, type:'eleve', canal:'whatsapp' });
+  saveData();
+  openWhatsApp(parentPhoneFor(stu), text);
+  renderMain();
+}
+
+/* ---------- Caisse du jour ---------- */
+function finCaisse(){
+  if(!ui.caisseDate) ui.caisseDate = todayISO();
+  if(!db.finance.clotures) db.finance.clotures = [];
+  const d = ui.caisseDate;
+  const pays = db.finance.paiementsScolarite.filter(p=>p.date===d && !p.annule);
+  const deps = (db.finance.tresorerie||[]).filter(e=>e.sens==='sortie' && e.date===d && e.createdById);
+  // Un bloc par personne qui a encaissé ou dépensé ce jour-là
+  const people = {};
+  const keyOf = (id, name)=>{ const k = id || ('nom:'+(name||'Administration')); if(!people[k]) people[k] = { id: id||null, name: name||'Administration', pays: [], deps: [] }; return people[k]; };
+  pays.forEach(p=>keyOf(p.encaisseParId, p.encaissePar).pays.push(p));
+  deps.forEach(e=>keyOf(e.createdById, e.createdBy).deps.push(e));
+  if(!people[session.acctId]) keyOf(session.acctId, session.fullName);
+  const blocks = Object.values(people).sort((a,b)=>(a.id===session.acctId?-1:b.id===session.acctId?1:0));
+  const allDayIn = pays.reduce((s,p)=>s+p.montant,0);
+  return '<div class="selector-row" style="align-items:center;">'+
+      '<button class="btn-xs" onclick="shiftCaisseDate(-1)">← Veille</button>'+
+      '<input type="date" value="'+d+'" onchange="ui.caisseDate=this.value;renderMain();" style="padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;">'+
+      (d!==todayISO()?'<button class="btn-xs" onclick="ui.caisseDate=todayISO();renderMain();">Aujourd\'hui</button>':'')+
+      '<span style="margin-left:auto;font-size:13.5px;color:var(--gray);">Total encaissé ce jour : <b style="color:#2F6B4F;">'+fcfa(allDayIn)+'</b></span>'+
+    '</div>'+
+    '<div class="sub" style="margin-bottom:14px;">En fin de journée, chaque personne qui a encaissé compte l\'argent liquide qu\'elle a en main et ferme sa caisse. L\'écart s\'affiche tout de suite.</div>'+
+    blocks.map(b=>{
+      const cash = b.pays.filter(p=>p.mode==='Espèces').reduce((s,p)=>s+p.montant,0);
+      const autres = b.pays.filter(p=>p.mode!=='Espèces').reduce((s,p)=>s+p.montant,0);
+      const depCash = b.deps.filter(e=>(e.mode||'Espèces')==='Espèces').reduce((s,e)=>s+e.montant,0);
+      const attendu = cash - depCash;
+      const clo = db.finance.clotures.find(c=>c.date===d && (c.userId===b.id || (!b.id && c.userName===b.name)));
+      const isMe = b.id===session.acctId;
+      const parMode = {}; b.pays.forEach(p=>{ parMode[p.mode]=(parMode[p.mode]||0)+p.montant; });
+      return '<div class="cj-card">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">'+
+          '<div style="display:flex;align-items:center;gap:10px;"><span class="wv-av in">'+initials(b.name)+'</span><div><b>'+b.name+(isMe?' (vous)':'')+'</b><div class="wv-sub">'+b.pays.length+' encaissement(s) · '+b.deps.length+' dépense(s)</div></div></div>'+
+          (clo ? '<span class="tag '+(clo.ecart===0?'green':'red')+'">Caisse fermée à '+hhmm(clo.closedAt)+'</span>' : '<span class="tag amber">Caisse ouverte</span>')+
+        '</div>'+
+        '<div class="cj-grid">'+
+          '<div class="cj-cell"><span>Espèces encaissées</span><b>'+fcfa(cash)+'</b></div>'+
+          '<div class="cj-cell"><span>Dépenses en espèces</span><b style="color:#B23A33;">− '+fcfa(depCash)+'</b></div>'+
+          '<div class="cj-cell" style="background:#1B2A4A;color:#fff;"><span style="color:#C9D1E0;">Espèces attendues en main</span><b>'+fcfa(attendu)+'</b></div>'+
+        '</div>'+
+        (Object.keys(parMode).filter(m=>m!=='Espèces').length ? '<div class="wv-sub" style="white-space:normal;">Hors espèces (déjà sur les comptes) : '+Object.keys(parMode).filter(m=>m!=='Espèces').map(m=>m+' '+fcfa(parMode[m])).join(' · ')+'</div>' : '')+
+        (clo ? '<div class="cj-ecart" style="background:'+(clo.ecart===0?'#E3F0E8':'#F6E1DF')+';color:'+(clo.ecart===0?'#2F6B4F':'#B23A33')+';">'+
+            'Compté : '+fcfa(clo.compte)+' · Attendu : '+fcfa(clo.attendu)+' · '+(clo.ecart===0?'Aucun écart ✓':'Écart : '+(clo.ecart>0?'+':'−')+fcfa(Math.abs(clo.ecart))+(clo.ecart<0?' (manque)':' (surplus)'))+
+            (clo.note?'<div style="font-weight:500;margin-top:4px;">Note : '+clo.note+'</div>':'')+'</div>'+
+            (isMe && d===todayISO() ? '<button class="btn-xs" style="margin-top:10px;" onclick="reopenCaisse(\''+clo.id+'\')">Recompter</button>' : '')
+          : (isMe ? '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;">'+
+              '<div class="f-group" style="flex:1;min-width:180px;"><label for="cj-compte">Espèces comptées en main (F CFA)</label><input id="cj-compte" inputmode="numeric" placeholder="'+attendu.toLocaleString('fr-FR')+'" style="font-size:17px;font-weight:700;"></div>'+
+              '<div class="f-group" style="flex:1;min-width:180px;"><label for="cj-note">Note (facultatif)</label><input id="cj-note" placeholder="Ex. 5 000 F rendus en monnaie demain"></div>'+
+              '<button class="btn-sm" onclick="closeCaisse('+attendu+','+autres+','+b.pays.length+')">Fermer ma caisse</button></div>'
+            : '<div class="wv-sub" style="margin-top:8px;">Pas encore fermée par '+b.name+'.</div>'))+
+      '</div>';
+    }).join('')+
+    finCloturesHistory();
+}
+function shiftCaisseDate(n){ const d=new Date(ui.caisseDate+'T12:00:00'); d.setDate(d.getDate()+n); ui.caisseDate=d.toISOString().slice(0,10); renderMain(); }
+function finCloturesHistory(){
+  const list = (db.finance.clotures||[]).slice().sort((a,b)=>(b.date+b.closedAt).localeCompare(a.date+a.closedAt)).slice(0,30);
+  if(!list.length) return '';
+  return '<div class="panel" style="overflow-x:auto;"><div class="panel-head"><h3>Historique des fermetures de caisse</h3></div>'+
+    '<table><thead><tr><th>Date</th><th>Personne</th><th>Attendu</th><th>Compté</th><th>Écart</th></tr></thead><tbody>'+
+    list.map(c=>'<tr><td class="mono">'+c.date+'</td><td>'+c.userName+'</td><td class="mono">'+fcfa(c.attendu)+'</td><td class="mono">'+fcfa(c.compte)+'</td>'+
+      '<td class="mono" style="font-weight:700;color:'+(c.ecart===0?'#2F6B4F':'#B23A33')+';">'+(c.ecart===0?'0 F':(c.ecart>0?'+':'−')+fcfa(Math.abs(c.ecart)))+'</td></tr>').join('')+
+    '</tbody></table></div>';
+}
+function closeCaisse(attendu, autres, nbOps){
+  const raw = (document.getElementById('cj-compte').value||'').replace(/\D/g,'');
+  if(raw===''){ showToast('Indiquez le montant compté en caisse'); return; }
+  const compte = Number(raw);
+  const ecart = compte - attendu;
+  if(ecart!==0 && !confirm('Écart de '+(ecart>0?'+':'−')+fcfa(Math.abs(ecart))+' entre l\'attendu et le compté. Fermer la caisse quand même ?')) return;
+  if(!db.finance.clotures) db.finance.clotures = [];
+  db.finance.clotures.push({ id: uid('clo'), date: ui.caisseDate, userId: session.acctId, userName: session.fullName||'Administration',
+    attendu, compte, ecart, autres, nbOps, note: (document.getElementById('cj-note').value||'').trim(), closedAt: new Date().toISOString() });
+  saveData(); renderMain();
+  showToast(ecart===0 ? 'Caisse fermée, aucun écart' : 'Caisse fermée avec un écart de '+fcfa(Math.abs(ecart)));
+}
+function reopenCaisse(id){
+  if(!confirm('Recompter la caisse ? La fermeture précédente sera remplacée.')) return;
+  db.finance.clotures = db.finance.clotures.filter(c=>c.id!==id);
+  saveData(); renderMain();
 }
 
 /* ---------- SCOLARITÉ ---------- */
@@ -2528,7 +2936,7 @@ function adminFinanceScolarite(){
       const payForm = ui.payScolariteId===stu.id ? '<tr><td colspan="7"><div class="form-grid">'+
         '<div class="f-group"><label>Montant reçu (F CFA)</label><input id="pay-sc-montant" type="number" placeholder="Ex. 50000"></div>'+
         '<div class="f-group"><label>Date</label><input id="pay-sc-date" type="date" value="'+todayISO()+'"></div>'+
-        '<div class="f-group"><label>Mode</label><select id="pay-sc-mode"><option>Espèces</option><option>Mobile Money</option><option>Virement</option><option>Chèque</option></select></div>'+
+        '<div class="f-group"><label>Mode</label><select id="pay-sc-mode">'+PAY_MODES.map(m=>'<option>'+m+'</option>').join('')+'</select></div>'+
         '<button class="btn-sm" onclick="addPaiementScolarite(\''+stu.id+'\')">Enregistrer le paiement</button>'+
         '</div></td></tr>' : '';
       const detailRow = ui.detailScolariteId===stu.id && hasTranches ? '<tr><td colspan="7">'+
@@ -2571,10 +2979,10 @@ function addPaiementScolarite(studentId){
   const stu = db.students.find(s=>s.id===studentId);
   const trId = uid('tr');
   const pay = { id: uid('psc'), studentId, year: db.school.year, montant, date, mode, tresorerieId: trId,
-    numero: nextReceiptNumber(), verifCode: randomVerifCode(), encaissePar: session.fullName || 'Administration', createdAt: new Date().toISOString() };
+    numero: nextReceiptNumber(), verifCode: randomVerifCode(), encaissePar: session.fullName || 'Administration', encaisseParId: session.acctId, createdAt: new Date().toISOString() };
   db.finance.paiementsScolarite.push(pay);
   // Reflète aussi ce paiement dans la trésorerie générale de l'établissement
-  db.finance.tresorerie.push({ id: trId, date, sens:'entree', categorie:'scolarite', tiers: stu?stu.name:'', montant, description: 'Paiement scolarité — '+mode+' — reçu '+pay.numero });
+  db.finance.tresorerie.push({ id: trId, date, sens:'entree', categorie:'scolarite', tiers: stu?stu.name:'', montant, mode, description: 'Scolarité · '+mode+' · reçu '+pay.numero, createdAt: pay.createdAt, createdById: session.acctId });
   ui.payScolariteId = null;
   saveData(); renderMain(); showToast('Paiement enregistré — reçu '+pay.numero);
   if(confirm('Paiement enregistré. Télécharger le reçu '+pay.numero+' maintenant ?')) downloadRecuPDF(pay.id);
@@ -2861,7 +3269,8 @@ function adminFinanceRelances(){
     return '<tr><td><b>'+stu.name+'</b></td><td>'+(cls?cls.name:'')+'</td><td class="mono" style="color:var(--red);"><b>'+reste.toLocaleString('fr-FR')+' F</b></td>'+
       '<td>'+(parent?parent.name:'<span style="color:var(--gray)">non lié</span>')+'</td>'+
       '<td>'+(relancesStu.length ? '<span class="tag amber">'+relancesStu.length+'x</span> <span style="font-size:11.5px;color:var(--gray);">dernière le '+relancesStu[0].date+'</span>' : '<span style="color:var(--gray);font-size:12.5px;">Aucune</span>')+'</td>'+
-      '<td><button class="btn-xs" onclick="sendRelance(\''+stu.id+'\')">'+(relancesStu.length ? 'Relancer à nouveau' : 'Envoyer une relance')+'</button></td></tr>';
+      '<td style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn-xs" onclick="sendRelance(\''+stu.id+'\')">'+(relancesStu.length ? 'Relancer à nouveau' : 'Envoyer une relance')+'</button>'+
+      '<button class="btn-xs" style="background:#25D366;color:#073B1E;border-color:#25D366;" onclick="waRelance(\''+stu.id+'\')">WhatsApp</button></td></tr>';
   }).join('') || '<tr><td colspan="6" class="empty">Aucun retard de paiement pour le moment 🎉</td></tr>')+
   '</tbody></table></div>'+
   '<div class="panel"><div class="panel-head"><h3>Factures impayées — fournisseurs, partenaires, clients</h3></div>'+
