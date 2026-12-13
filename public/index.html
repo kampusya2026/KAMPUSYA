@@ -1042,34 +1042,48 @@ function renderAdmin(){
 function weeklyReportPanelHTML(){
   const rs = db.reportSettings || {};
   const enabled = rs.enabled !== false;
-  const emails = (rs.emails||[]).join(', ');
+  const emails = rs.emails || [];
+  const chips = emails.length ? emails.map((e,i)=>
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--cream,#F5F2EA);border:1px solid #E4E0D2;border-radius:10px;padding:9px 12px;margin-bottom:8px;">'+
+      '<span style="word-break:break-all;font-size:14px;">'+String(e).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span>'+
+      '<button class="btn-sm ghost" style="color:#B3261E;flex:none;" onclick="removeReportEmail('+i+')">Supprimer</button>'+
+    '</div>').join('')
+    : '<div class="sub" style="margin-bottom:8px;">Aucune adresse ajoutée : le rapport part aux comptes administrateurs qui ont une vraie adresse e-mail.</div>';
   return '<div class="panel"><div class="panel-head"><h3>Rapport du lundi</h3>'+
     '<span class="tag '+(enabled?'green':'red')+'">'+(enabled?'Activé':'Désactivé')+'</span></div>'+
   '<div class="sub" style="margin-bottom:12px;">Chaque lundi à 7h, un e-mail d\'une page résume la semaine écoulée : absences et élèves à suivre, appels non faits, impayés, notes non saisies par enseignant. Pas besoin d\'ouvrir la plateforme pour savoir où ça coince.</div>'+
-  '<label class="f-check" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;"><input type="checkbox" id="wr-enabled" '+(enabled?'checked':'')+'> Envoyer le rapport chaque lundi</label>'+
-  '<div class="f-group"><label>Destinataires (séparés par des virgules)</label>'+
-    '<input id="wr-emails" value="'+emails.replace(/"/g,'&quot;')+'" placeholder="directeur@ecole.ci, fondateur@ecole.ci"></div>'+
-  '<div class="sub" style="margin-top:6px;">Laissé vide, le rapport part aux comptes administrateurs qui ont une vraie adresse e-mail.</div>'+
+  '<label class="f-check" style="margin-bottom:14px;display:flex;gap:8px;align-items:center;"><input type="checkbox" id="wr-enabled" '+(enabled?'checked':'')+' onchange="toggleReportEnabled(this.checked)"> Envoyer le rapport chaque lundi</label>'+
+  '<div class="f-group"><label>Destinataires du rapport</label>'+chips+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">'+
+      '<input id="wr-new-email" type="email" inputmode="email" autocapitalize="off" placeholder="Ajouter une adresse e-mail" style="flex:1;min-width:200px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addReportEmail();}">'+
+      '<button class="btn-sm" onclick="addReportEmail()">Ajouter</button>'+
+    '</div></div>'+
   '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">'+
-    '<button class="btn-sm" onclick="saveReportSettings()">Enregistrer</button>'+
     '<button class="btn-sm ghost" id="wr-preview-btn" onclick="sendWeeklyReportPreview()">Recevoir un aperçu maintenant</button>'+
   '</div></div>';
 }
-function readReportSettingsForm(){
-  const raw = document.getElementById('wr-emails').value;
-  const emails = raw.split(/[,;\s]+/).map(e=>e.trim()).filter(Boolean);
-  const bad = emails.filter(e=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
-  if(bad.length){ showToast('Adresse invalide : '+bad[0]); return null; }
-  return { enabled: document.getElementById('wr-enabled').checked, emails };
+function reportSettingsObj(){ if(!db.reportSettings) db.reportSettings = {enabled:true, emails:[]}; if(!db.reportSettings.emails) db.reportSettings.emails=[]; return db.reportSettings; }
+function addReportEmail(){
+  const inp = document.getElementById('wr-new-email'); if(!inp) return;
+  const raw = inp.value.trim(); if(!raw){ showToast('Saisissez une adresse e-mail'); return; }
+  const list = raw.split(/[,;\s]+/).map(e=>e.trim().toLowerCase()).filter(Boolean);
+  const bad = list.find(e=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if(bad){ showToast('Adresse invalide : '+bad); return; }
+  const rs = reportSettingsObj();
+  list.forEach(e=>{ if(!rs.emails.includes(e)) rs.emails.push(e); });
+  if(rs.emails.length>10) rs.emails = rs.emails.slice(0,10);
+  saveData(); renderMain(); showToast('Adresse ajoutée');
 }
-function saveReportSettings(){
-  const rs = readReportSettingsForm(); if(!rs) return;
-  db.reportSettings = rs;
-  saveData(); renderMain(); showToast(rs.enabled ? 'Rapport du lundi activé' : 'Rapport du lundi désactivé');
+function removeReportEmail(i){
+  const rs = reportSettingsObj(); rs.emails.splice(i,1);
+  saveData(); renderMain(); showToast('Adresse supprimée');
+}
+function toggleReportEnabled(v){
+  reportSettingsObj().enabled = !!v;
+  saveData(); renderMain(); showToast(v ? 'Rapport du lundi activé' : 'Rapport du lundi désactivé');
 }
 async function sendWeeklyReportPreview(){
-  const rs = readReportSettingsForm(); if(!rs) return;
-  db.reportSettings = rs; await saveData();
+  await saveData();
   const btn = document.getElementById('wr-preview-btn'); if(btn){ btn.disabled = true; btn.textContent = 'Envoi...'; }
   try{
     const { data: { session: authSession } } = await sb.auth.getSession();
