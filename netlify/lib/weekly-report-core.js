@@ -129,9 +129,12 @@ function computeReport(data, school, now = new Date()) {
   };
 }
 
+// Empêche les messageries (Apple Mail, Gmail) de transformer les dates en liens
+const noLink = (t) => String(t).replace(/ /g, '&#8203; ');
+
 function buildEmail(r) {
-  const card = (n, l, color) => `<td style="padding:6px;width:25%;"><div style="background:#FAFAF7;border:1px solid #E6E2D6;border-radius:8px;padding:12px 8px;text-align:center;">
-    <div style="font-size:${String(n).length > 8 ? 15 : 20}px;font-weight:700;color:${color};white-space:nowrap;">${n}</div><div style="font-size:11.5px;color:#6B6B63;margin-top:2px;">${l}</div></div></td>`;
+  const card = (n, l, color) => `<td style="padding:5px;width:50%;"><div style="background:#FAFAF7;border:1px solid #E6E2D6;border-radius:8px;padding:12px 8px;text-align:center;">
+    <div style="font-size:${String(n).length > 10 ? 17 : 20}px;font-weight:700;color:${color};white-space:nowrap;">${n}</div><div style="font-size:11.5px;color:#6B6B63;margin-top:2px;">${l}</div></div></td>`;
   const h2 = (t, color) => `<h2 style="font-size:15px;color:${color};margin:26px 0 8px;padding-bottom:6px;border-bottom:2px solid ${color};">${t}</h2>`;
   const table = (heads, rows) => `<table style="width:100%;border-collapse:collapse;font-size:13px;">
     <tr>${heads.map((h, i) => `<th style="text-align:${i ? 'right' : 'left'};padding:6px 4px;color:#6B6B63;font-weight:600;font-size:11.5px;border-bottom:1px solid #E6E2D6;">${h}</th>`).join('')}</tr>
@@ -146,7 +149,7 @@ function buildEmail(r) {
   if (n.total) alerts.push(`${n.total} évaluation(s) avec des notes non saisies (${n.profsConcernes.length} enseignant(s))`);
   if (r.appels.appelsManquants) alerts.push(`${r.appels.appelsManquants} appel(s) non fait(s) sur ${r.appels.coursPrevus} cours prévus`);
 
-  const html = `<!doctype html><html><body style="margin:0;background:#F4F1E8;">
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;background:#F4F1E8;">
 <div style="max-width:620px;margin:0 auto;padding:20px 12px;font-family:Arial,Helvetica,sans-serif;">
  <div style="background:#1B2A4A;color:#fff;border-radius:12px 12px 0 0;padding:20px 22px;">
   <div style="font-size:12px;letter-spacing:.08em;color:#C9952C;font-weight:700;">RAPPORT DU LUNDI</div>
@@ -160,15 +163,22 @@ function buildEmail(r) {
   </div>
 
   ${h2('Absences et retards', '#B23A33')}
-  <table style="width:100%;border-collapse:collapse;"><tr>${card(a.nbAbs, 'absences', '#B23A33')}${card(a.nbRet, 'retards', '#A87820')}${card(a.heures, 'heures manquées', '#1B2A4A')}${card(r.appels.appelsManquants, 'appels non faits', '#6B6B63')}</tr></table>
+  <table style="width:100%;border-collapse:collapse;"><tr>${card(a.nbAbs, 'absences', '#B23A33')}${card(a.nbRet, 'retards', '#A87820')}</tr><tr>${card(a.heures, 'heures manquées', '#1B2A4A')}${card(r.appels.appelsManquants, 'appels non faits', '#6B6B63')}</tr></table>
   ${a.topAbsents.length ? '<p style="font-size:12.5px;color:#6B6B63;margin:10px 0 4px;">Élèves à suivre (2 absences ou plus) :</p>' + table(['Élève', 'Classe', 'Absences', 'Heures'], a.topAbsents.map((s) => [esc(s.name), esc(s.classe), s.abs, s.h])) : ok('Aucun élève avec 2 absences ou plus.')}
 
   ${h2('Scolarité et impayés', '#2F6B4F')}
-  <table style="width:100%;border-collapse:collapse;"><tr>${card(fcfa(f.encaisseSemaine), 'encaissé cette semaine', '#2F6B4F')}${card(fcfa(f.totalEncaisse), 'encaissé sur l\'année', '#1B2A4A')}${card(fcfa(f.totalRetard), 'en retard', '#B23A33')}${card(f.nbRetard, 'élèves en retard', '#B23A33')}</tr></table>
+  <table style="width:100%;border-collapse:collapse;"><tr>${card(fcfa(f.encaisseSemaine), 'encaissé cette semaine', '#2F6B4F')}${card(fcfa(f.totalEncaisse), 'encaissé sur l\'année', '#1B2A4A')}</tr><tr>${card(fcfa(f.totalRetard), 'en retard', '#B23A33')}${card(f.nbRetard, 'élèves en retard', '#B23A33')}</tr></table>
   ${f.top.length ? '<p style="font-size:12.5px;color:#6B6B63;margin:10px 0 4px;">Plus gros retards :</p>' + table(['Élève', 'Classe', 'En retard', 'Reste total'], f.top.map((s) => [esc(s.name), esc(s.classe), fcfa(s.montant), fcfa(s.reste)])) : ok('Aucun retard de paiement.')}
 
   ${h2('Notes non saisies', '#C9952C')}
-  ${n.missing.length ? table(['Enseignant', 'Classe · matière', 'Évaluation', 'Manquantes'], n.missing.map((m) => [esc(m.prof), esc(m.classe + ' · ' + m.matiere), esc(m.label) + '<br><span style="color:#6B6B63;font-size:11.5px;">' + frDate(m.date) + '</span>', m.manquantes + ' / ' + m.effectif]))
+  ${n.missing.length ? n.missing.map((m) => `<div style="border:1px solid #E6E2D6;border-left:4px solid #C9952C;border-radius:8px;padding:10px 12px;margin:8px 0;background:#FDFCF8;">
+    <table style="width:100%;border-collapse:collapse;"><tr>
+     <td style="font-size:14px;font-weight:700;color:#1B2A4A;">${esc(m.prof)}</td>
+     <td style="text-align:right;font-size:12px;font-weight:700;color:#B23A33;white-space:nowrap;">${m.manquantes} / ${m.effectif} manquante(s)</td>
+    </tr></table>
+    <div style="font-size:12.5px;color:#1B2A4A;margin-top:3px;">${esc(m.classe)} · ${esc(m.matiere)}</div>
+    <div style="font-size:12px;color:#6B6B63;margin-top:2px;">${esc(m.label)} · ${noLink(frDate(m.date))}</div>
+   </div>`).join('')
     + (n.total > n.missing.length ? `<p style="font-size:12px;color:#6B6B63;">… et ${n.total - n.missing.length} autre(s) dans la plateforme.</p>` : '')
     : ok('Toutes les notes des évaluations passées sont saisies.')}
 
