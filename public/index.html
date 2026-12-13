@@ -497,7 +497,9 @@ async function pushNotify(targetIds, title, body, tag, includeAdmins){
     if(!s) return null;
     const res = await fetch('/.netlify/functions/send-push', { method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ requesterToken: s.access_token, targetIds, title, body, tag, includeAdmins: !!includeAdmins }) });
-    return res.ok ? await res.json() : null;
+    if(res.ok) return await res.json();
+    const t = await res.text();
+    return { error: /VAPID/i.test(t) ? 'les clés de notification ne sont pas configurées dans Netlify' : /push_subscriptions/i.test(t) ? 'le script Supabase n\'a pas été exécuté' : 'erreur serveur ('+res.status+')' };
   }catch(e){ return null; }
 }
 // Onglet Relances : réglage + suivi des relances automatiques
@@ -601,6 +603,24 @@ function notifyBulletins(list){
       'Le bulletin de '+b.studentName+' est disponible. Moyenne générale : '+String(b.moyenneGenerale).replace('.',',')+'/20'+(b.rang?' · Rang '+b.rang+' sur '+b.effectif:'')+'.', { tag:'bulletin-'+b.studentId });
   });
 }
+
+
+/* ---------- Actualisation automatique des données ----------
+   Quand l'app revient au premier plan (ou toutes les 3 minutes si elle reste ouverte),
+   on recharge les données de l'école pour voir les nouveautés (agenda, notes, cahier…). */
+let lastRefresh = Date.now();
+async function refreshSchoolData(force){
+  if(!session.schoolId || session.role==='super' || session.offline || navigator.onLine===false) return;
+  if(!force && Date.now()-lastRefresh < 60000) return;
+  const a = document.activeElement;
+  if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;             // ne pas gêner une saisie
+  if(document.querySelector('#fin-sheet .sh-back')) return;
+  if(Object.keys(getPendingAppel()).length) return;
+  lastRefresh = Date.now();
+  try{ await loadData(); mergePendingAppel(db, getPendingAppel()); saveOfflineCache(); renderShell(); }catch(e){}
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') refreshSchoolData(true); });
+setInterval(()=>{ if(document.visibilityState==='visible') refreshSchoolData(false); }, 180000);
 
 /* Fonctionnalité de notifications retirée à la demande. */
 function pushNotification(){ /* désactivé */ }
@@ -3837,45 +3857,100 @@ function statutLabel(s){ return s==='termine'?'Terminé':s==='en_cours'?'En cour
 /* ---------- ADMIN: AGENDA ---------- */
 function adminAgenda(){
   const events = db.events.slice().sort((a,b)=>a.date.localeCompare(b.date));
-  return '<div class="page-head"><div><h1>Agenda</h1><div class="sub">Créez des événements, ponctuels ou récurrents, visibles par les professeurs et/ou les étudiants</div></div></div>'+
+  return '<div class="page-head"><div><h1>Agenda</h1><div class="sub">Événements pour une classe ou toute l\'école, et rendez-vous avec un parent, un élève ou un professeur</div></div></div>'+
   '<div class="panel"><div class="panel-head"><h3>Nouvel événement</h3></div>'+
-  '<div class="form-grid">'+
-    '<div class="f-group"><label>Titre</label><input id="ag-title" placeholder="Ex. Conseil de classe"></div>'+
-    '<div class="f-group"><label>Date</label><input id="ag-date" type="date" value="'+todayISO()+'"></div>'+
-    '<div class="f-group"><label>Récurrence</label><select id="ag-rec"><option value="aucune">Aucune</option><option value="hebdomadaire">Hebdomadaire</option><option value="mensuelle">Mensuelle</option></select></div>'+
-    '<div class="f-group"><label>Classe concernée</label><select id="ag-class"><option value="">Toutes les classes</option>'+db.classes.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('')+'</select></div>'+
+  '<div class="chips" style="margin-bottom:14px;">'+
+    '<label class="f-check"><input type="radio" name="ag-kind" value="groupe" '+(ui.agKind!=='rdv'?'checked':'')+' onchange="ui.agKind=\'groupe\';renderMain();"> Pour une classe ou toute l\'école</label>'+
+    '<label class="f-check"><input type="radio" name="ag-kind" value="rdv" '+(ui.agKind==='rdv'?'checked':'')+' onchange="ui.agKind=\'rdv\';renderMain();"> Rendez-vous avec une personne</label>'+
   '</div>'+
+  '<div class="form-grid">'+
+    '<div class="f-group"><label for="ag-title">Titre</label><input id="ag-title" placeholder="'+(ui.agKind==='rdv'?'Ex. Rendez-vous au sujet des résultats':'Ex. Conseil de classe')+'"></div>'+
+    '<div class="f-group"><label for="ag-date">Date</label><input id="ag-date" type="date" value="'+todayISO()+'"></div>'+
+    '<div class="f-group"><label for="ag-time">Heure (facultatif)</label><input id="ag-time" type="time"></div>'+
+    (ui.agKind==='rdv'
+      ? '<div class="f-group"><label for="ag-rtype">Avec</label><select id="ag-rtype" onchange="ui.agRecType=this.value;renderMain();">'+
+          [['parent','Un parent'],['eleve','Un élève'],['prof','Un professeur']].map(o=>'<option value="'+o[0]+'" '+((ui.agRecType||'parent')===o[0]?'selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+
+        '<div class="f-group"><label for="ag-rid">Personne</label><select id="ag-rid">'+
+          ((ui.agRecType||'parent')==='parent' ? db.parents.map(p=>'<option value="'+p.id+'">'+p.name+' ('+p.studentIds.map(id=>nameOf(db.students,id)).filter(Boolean).join(', ')+')</option>').join('')
+           : (ui.agRecType==='eleve') ? db.students.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(st=>'<option value="'+st.id+'">'+st.name+' ('+nameOf(db.classes,st.classId)+')</option>').join('')
+           : db.profs.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join(''))+
+        '</select></div>'
+      : '<div class="f-group"><label for="ag-rec">Récurrence</label><select id="ag-rec"><option value="aucune">Aucune</option><option value="hebdomadaire">Hebdomadaire</option><option value="mensuelle">Mensuelle</option></select></div>'+
+        '<div class="f-group"><label for="ag-class">Classe concernée</label><select id="ag-class"><option value="">Toutes les classes</option>'+db.classes.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('')+'</select></div>')+
+  '</div>'+
+  (ui.agKind==='rdv' ? '' :
   '<div style="margin-top:10px;"><label class="field-label" style="margin-top:0;">Visible par</label><div class="chips">'+
     '<label class="f-check"><input type="checkbox" id="ag-aud-profs" checked> Professeurs</label>'+
     '<label class="f-check"><input type="checkbox" id="ag-aud-eleves" checked> Étudiants</label>'+
     '<label class="f-check"><input type="checkbox" id="ag-aud-parents" checked> Parents</label>'+
-  '</div></div>'+
-  '<div class="f-group" style="margin-top:10px;"><label>Description (optionnel)</label><textarea id="ag-desc" rows="2"></textarea></div>'+
+  '</div></div>')+
+  '<div class="f-group" style="margin-top:10px;"><label for="ag-desc">'+(ui.agKind==='rdv'?'Message (lieu, objet…)':'Description (optionnel)')+'</label><textarea id="ag-desc" rows="2"></textarea></div>'+
   '<button class="btn-sm" style="margin-top:12px;" onclick="addEvent()">Publier</button></div>'+
   '<div class="panel"><table><thead><tr><th>Date</th><th>Événement</th><th>Récurrence</th><th>Audience</th><th></th></tr></thead><tbody>'+
   (events.map(e=>{
     const cls = e.classId ? nameOf(db.classes,e.classId) : 'Toutes classes';
-    return '<tr><td class="mono">'+e.date+'</td><td><b>'+e.title+'</b><br><span style="color:var(--gray);font-size:12.5px;">'+cls+(e.description?' · '+e.description:'')+'</span></td>'+
-    '<td>'+recLabel(e.recurrence)+'</td><td>'+e.audience.map(a=>a==='profs'?'Profs':a==='eleves'?'Étudiants':'Parents').join(', ')+'</td>'+
+    return '<tr><td class="mono">'+e.date+'</td><td><b>'+e.title+'</b><br><span style="color:var(--gray);font-size:12.5px;">'+(e.recipientId?'Rendez-vous':cls)+(e.description?' · '+e.description:'')+'</span></td>'+
+    '<td>'+(e.time?e.time+'<br>':'')+recLabel(e.recurrence)+'</td><td>'+eventAudienceLabel(e)+'</td>'+
     '<td><button class="del-btn" onclick="removeEvent(\''+e.id+'\')">Supprimer</button></td></tr>';
   }).join('') || '<tr><td colspan="5" class="empty">Aucun événement.</td></tr>')+
   '</tbody></table></div>';
 }
 function recLabel(r){ return r==='hebdomadaire'?'Hebdomadaire':r==='mensuelle'?'Mensuelle':'Ponctuel'; }
-function addEvent(){
+function eventAudienceLabel(e){
+  if(e.recipientId){ const t={parent:'Parent',eleve:'Élève',prof:'Professeur'}[e.recipientType]||''; return t+' : '+individuName(e.recipientType, e.recipientId); }
+  return (e.audience||[]).map(a=>a==='profs'?'Profs':a==='eleves'?'Étudiants':'Parents').join(', ');
+}
+async function addEvent(){
   const title = document.getElementById('ag-title').value.trim();
   const date = document.getElementById('ag-date').value || todayISO();
-  const recurrence = document.getElementById('ag-rec').value;
-  const classId = document.getElementById('ag-class').value || null;
+  const time = (document.getElementById('ag-time')||{}).value || '';
   const description = document.getElementById('ag-desc').value.trim();
-  const audience = [];
-  if(document.getElementById('ag-aud-profs').checked) audience.push('profs');
-  if(document.getElementById('ag-aud-eleves').checked) audience.push('eleves');
-  if(document.getElementById('ag-aud-parents').checked) audience.push('parents');
   if(!title) return showToast('Indiquez un titre');
-  db.events.push({id:uid('ag'), title, date, recurrence, classId, audience, description});
-  notifyEventAudience(classId, audience, title, date);
-  saveData(); renderMain(); showToast('Événement publié — les personnes concernées ont été notifiées');
+  let ev;
+  if(ui.agKind==='rdv'){
+    const recipientType = document.getElementById('ag-rtype').value;
+    const recipientId = document.getElementById('ag-rid').value;
+    if(!recipientId) return showToast('Choisissez la personne');
+    ev = {id:uid('ag'), title, date, time, recurrence:'aucune', classId:null, audience:[], recipientType, recipientId, description, createdAt:new Date().toISOString()};
+  }else{
+    const recurrence = document.getElementById('ag-rec').value;
+    const classId = document.getElementById('ag-class').value || null;
+    const audience = [];
+    if(document.getElementById('ag-aud-profs').checked) audience.push('profs');
+    if(document.getElementById('ag-aud-eleves').checked) audience.push('eleves');
+    if(document.getElementById('ag-aud-parents').checked) audience.push('parents');
+    if(!audience.length) return showToast('Cochez au moins un public');
+    ev = {id:uid('ag'), title, date, time, recurrence, classId, audience, description, createdAt:new Date().toISOString()};
+  }
+  db.events.push(ev);
+  await saveData(); renderMain();
+  showToast('Événement publié, envoi des notifications…');
+  const r = await notifyEvent(ev);
+  showToast(pushResultText(r));
+}
+function pushResultText(r){
+  if(!r) return 'Événement publié. Notifications non envoyées : vérifiez la connexion.';
+  if(r.error) return 'Événement publié. Notifications non envoyées : '+r.error;
+  if(!r.devices) return 'Événement publié. Personne parmi les destinataires n\'a encore activé les notifications sur son téléphone.';
+  return 'Événement publié et notifié sur '+r.devices+' téléphone(s).';
+}
+function eventTargetIds(ev){
+  if(ev.recipientId){
+    const ids=[ev.recipientId];
+    if(ev.recipientType==='eleve') ids.push(...parentIdsOf(ev.recipientId));   // l'élève et ses parents
+    return ids;
+  }
+  const ids=[], classId=ev.classId, audience=ev.audience||[];
+  if(audience.includes('profs')) db.profs.filter(p=>!classId || p.classIds.includes(classId)).forEach(p=>ids.push(p.id));
+  if(audience.includes('eleves')) db.students.filter(s=>!classId || s.classId===classId).forEach(s=>ids.push(s.id));
+  if(audience.includes('parents')) db.parents.filter(p=>!classId || p.studentIds.some(sid=>{const s=db.students.find(x=>x.id===sid); return s && s.classId===classId;})).forEach(p=>ids.push(p.id));
+  return ids;
+}
+function notifyEvent(ev){
+  const when = shortDate(ev.date)+(ev.time?' à '+ev.time.replace(':','h'):'');
+  const title = ev.recipientId ? 'Rendez-vous · '+(db.school.name||'Kampusya') : 'Agenda · '+(db.school.name||'Kampusya');
+  const body = ev.title+', le '+when+'.'+(ev.description?' '+ev.description.slice(0,140):'');
+  return pushNotify(eventTargetIds(ev), title, body, 'event-'+ev.id);
 }
 function notifyEventAudience(classId, audience, title, date){
   const text = 'Nouvel événement à l\'agenda : '+title+', le '+shortDate(date)+'.';
@@ -4653,6 +4728,11 @@ function profComportement(){
 function agendaListHTML(role, acctId){
   let events = db.events.slice().sort((a,b)=>a.date.localeCompare(b.date));
   events = events.filter(e=>{
+    if(e.recipientId){
+      if(e.recipientId===acctId) return true;
+      if(role==='parent' && e.recipientType==='eleve'){ const par=db.parents.find(p=>p.id===acctId); return !!(par && par.studentIds.includes(e.recipientId)); }
+      return false;
+    }
     if(role==='prof'){
       const prof = db.profs.find(p=>p.id===acctId);
       if(!e.audience.includes('profs')) return false;
@@ -4672,7 +4752,7 @@ function agendaListHTML(role, acctId){
     return true;
   });
   return '<div class="panel"><div class="panel-head"><h3>Agenda</h3></div>'+
-  (events.map(e=>'<div class="entry"><div class="meta"><span>'+e.date+' · '+recLabel(e.recurrence)+'</span></div><h4>'+e.title+'</h4>'+(e.description?'<p>'+e.description+'</p>':'')+'</div>').join('') || '<div class="empty">Aucun événement à venir.</div>')+
+  (events.map(e=>'<div class="entry"><div class="meta"><span>'+e.date+(e.time?' à '+e.time:'')+' · '+(e.recipientId?'<b style="color:#A87820;">Rendez-vous</b>':recLabel(e.recurrence))+'</span></div><h4>'+e.title+'</h4>'+(e.description?'<p>'+e.description+'</p>':'')+'</div>').join('') || '<div class="empty">Aucun événement à venir.</div>')+
   '</div>';
 }
 

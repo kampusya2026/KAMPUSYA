@@ -86,11 +86,15 @@ exports.handler = async () => {
         const aud = ev.audience || [];
         const inClass = (cid) => !ev.classId || cid === ev.classId;
         const ids = [];
+        if (ev.recipientId) {
+          ids.push(ev.recipientId);
+          if (ev.recipientType === 'eleve') (data.parents || []).filter((p) => (p.studentIds || []).includes(ev.recipientId)).forEach((p) => ids.push(p.id));
+        }
         if (aud.includes('profs')) (data.profs || []).filter((p) => !ev.classId || (p.classIds || []).includes(ev.classId)).forEach((p) => ids.push(p.id));
         if (aud.includes('eleves')) (data.students || []).filter((s) => inClass(s.classId)).forEach((s) => ids.push(s.id));
         if (aud.includes('parents')) (data.parents || []).filter((p) => (p.studentIds || []).some((sid) => { const s = (data.students || []).find((x) => x.id === sid); return s && inClass(s.classId); })).forEach((p) => ids.push(p.id));
         try {
-          const r = await sendToUsers(supabaseAdmin, ids, { title: 'Demain · ' + ev.title, body: (ev.description ? ev.description + ' · ' : '') + school.name + ', le ' + frDate(ev.date) + '.', tag: 'event-' + ev.id, url: '/' });
+          const r = await sendToUsers(supabaseAdmin, ids, { title: (ev.recipientId ? 'Rendez-vous demain · ' : 'Demain · ') + ev.title, body: school.name + ', le ' + frDate(ev.date) + (ev.time ? ' à ' + ev.time.replace(':', 'h') : '') + '.' + (ev.description ? ' ' + ev.description.slice(0, 140) : ''), tag: 'event-' + ev.id, url: '/' });
           await supabaseAdmin.from('relance_log').update({ recipients: r.devices }).eq('id', ins[0].id);
           rappels++;
         } catch (e) { console.error('rappel', school.name, ev.title, e.message); }
