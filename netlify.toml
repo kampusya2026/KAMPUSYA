@@ -17,6 +17,10 @@
 [functions."keep-supabase-awake"]
   schedule = "0 9,21 * * *"
 
+# Relances automatiques de scolarité (notifications) — chaque jour à 8h00 UTC
+[functions."auto-relances"]
+  schedule = "0 8 * * *"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

@@ -262,6 +262,16 @@ tr:last-child td{border-bottom:none;}
 .ch-row{display:grid;grid-template-columns:90px 1fr 46px;gap:10px;align-items:center;font-size:13px;margin:8px 0;}
 .ch-row b{text-align:right;font-size:12.5px;}
 .ch-pct{font-size:38px;font-weight:800;color:#1B2A4A;line-height:1;}
+
+/* Bandeau notifications */
+.np-card{display:flex;align-items:center;gap:14px;background:#1B2A4A;color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:18px;flex-wrap:wrap;}
+.np-card .np-ico{width:42px;height:42px;border-radius:50%;background:rgba(201,149,44,.2);color:#E9C77F;display:flex;align-items:center;justify-content:center;flex:none;}
+.np-card .np-txt{flex:1;min-width:200px;font-size:14px;line-height:1.4;} .np-card .np-txt b{display:block;font-size:15px;}
+.np-card .np-go{background:#C9952C;color:#1B2A4A;border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;min-height:44px;}
+.np-card .np-no{background:none;border:0;color:#C9D1E0;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;}
+.sw-toggle{position:relative;width:52px;height:30px;border-radius:999px;background:#D8D5C9;border:0;cursor:pointer;flex:none;transition:background .2s;}
+.sw-toggle::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.sw-toggle.on{background:#2F6B4F;} .sw-toggle.on::after{left:25px;}
 </style>
 </head>
 <body>
@@ -424,6 +434,172 @@ function ensureDbDefaults(){
   if(!db.finance.tranches) db.finance.tranches=[]; if(!db.finance.personnel) db.finance.personnel=[];
   if(!db.finance.paiementsSalaires) db.finance.paiementsSalaires=[]; if(!db.finance.relances) db.finance.relances=[];
   if(!db.notifications) db.notifications=[];
+}
+
+
+/* ============================================================
+   NOTIFICATIONS SUR TÉLÉPHONE (Web Push, gratuit)
+   ============================================================ */
+let VAPID_PUBLIC_KEY = null;
+async function getVapidKey(){
+  if(VAPID_PUBLIC_KEY) return VAPID_PUBLIC_KEY;
+  const r = await fetch('/.netlify/functions/push-config'); const j = await r.json();
+  if(!j.publicKey) throw new Error('Clé de notification non configurée');
+  return (VAPID_PUBLIC_KEY = j.publicKey);
+}
+function pushSupported(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function isIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+function isStandalone(){ return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+function b64ToUint8(b64){ const pad='='.repeat((4-b64.length%4)%4); const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...raw].map(c=>c.charCodeAt(0))); }
+function npDismissed(){ try{ return localStorage.getItem('kp_np_later') === todayISO(); }catch(e){ return false; } }
+function notifBannerHTML(){
+  if(session.role==='super' || !session.schoolId || session.offline) return '';
+  if(npDismissed()) return '';
+  const bell = '<span class="np-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span>';
+  const later = '<button class="np-no" onclick="npLater()">Plus tard</button>';
+  const why = session.role==='parent' ? 'Absences, notes et rappels de paiement de votre enfant, directement sur votre téléphone.'
+    : session.role==='eleve' ? 'Vos notes, absences et rappels de paiement, directement sur votre téléphone.'
+    : 'Recevez les alertes importantes de l\'école sur votre téléphone.';
+  if(isIOS() && !isStandalone()) return '<div class="np-card">'+bell+'<div class="np-txt"><b>Recevez les notifications sur iPhone</b>Ajoutez d\'abord Kampusya à l\'écran d\'accueil : bouton Partager, puis « Sur l\'écran d\'accueil ». Ouvrez-la ensuite depuis l\'icône.</div>'+later+'</div>';
+  if(!pushSupported() || Notification.permission!=='default') return '';
+  return '<div class="np-card">'+bell+'<div class="np-txt"><b>Activez les notifications</b>'+why+'</div><button class="np-go" onclick="enablePush()">Activer</button>'+later+'</div>';
+}
+function npLater(){ try{ localStorage.setItem('kp_np_later', todayISO()); }catch(e){} renderMain(); }
+async function savePushSubscription(sub){
+  const { error } = await sb.from('push_subscriptions').upsert({ user_id: session.acctId, school_id: session.schoolId, endpoint: sub.endpoint,
+    subscription: sub.toJSON(), user_agent: navigator.userAgent.slice(0,200) }, { onConflict: 'endpoint' });
+  if(error) throw error;
+}
+async function enablePush(){
+  try{
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted'){ showToast('Notifications refusées. Vous pourrez les activer dans les réglages du navigateur.'); renderMain(); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(await getVapidKey()) });
+    await savePushSubscription(sub);
+    showToast('Notifications activées sur ce téléphone');
+  }catch(e){ console.warn(e); showToast('Activation impossible pour le moment. Réessayez plus tard.'); }
+  renderMain();
+}
+// Téléphone déjà autorisé : on s'assure en silence que l'abonnement est bien enregistré (nouvel appareil, reconnexion)
+async function ensurePushSubscription(){
+  try{
+    if(session.role==='super' || !session.schoolId || !pushSupported() || Notification.permission!=='granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(await getVapidKey()) });
+    await savePushSubscription(sub);
+  }catch(e){}
+}
+// Envoi immédiat depuis l'app (administration)
+async function pushNotify(targetIds, title, body, tag, includeAdmins){
+  try{
+    const { data: { session: s } } = await sb.auth.getSession();
+    if(!s) return null;
+    const res = await fetch('/.netlify/functions/send-push', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ requesterToken: s.access_token, targetIds, title, body, tag, includeAdmins: !!includeAdmins }) });
+    return res.ok ? await res.json() : null;
+  }catch(e){ return null; }
+}
+// Onglet Relances : réglage + suivi des relances automatiques
+async function loadPushStats(){
+  ui.pushStats = { loading: true };
+  try{
+    const [{ data: subs }, { data: logs }] = await Promise.all([
+      sb.from('push_subscriptions').select('user_id').eq('school_id', session.schoolId),
+      sb.from('relance_log').select('student_name, step, montant, recipients, sent_at').eq('school_id', session.schoolId).order('sent_at', { ascending: false }).limit(15)
+    ]);
+    const users = new Set((subs||[]).map(x=>x.user_id));
+    const parentsOn = db.parents.filter(p=>users.has(p.id)).length;
+    const elevesOn = db.students.filter(s=>users.has(s.id)).length;
+    ui.pushStats = { parentsOn, elevesOn, logs: logs||[] };
+  }catch(e){ ui.pushStats = { error: true }; }
+  if(session.role==='admin' && ui.adminTab==='finances' && ui.financeTab==='relances') renderMain();
+}
+function autoRelancePanelHTML(){
+  if(!db.finance.autoRelance) db.finance.autoRelance = { enabled: true };
+  const on = db.finance.autoRelance.enabled !== false;
+  if(!ui.pushStats) loadPushStats();
+  const st = ui.pushStats || {};
+  const stepLbl = { avant:'Rappel avant échéance', r1:'1re relance', r2:'2e relance', r3:'3e relance', r4:'4e relance' };
+  return '<div class="panel"><div class="panel-head"><h3>Relances automatiques sur téléphone</h3>'+
+      '<button class="sw-toggle '+(on?'on':'')+'" role="switch" aria-checked="'+on+'" aria-label="Relances automatiques" onclick="toggleAutoRelance()"></button></div>'+
+    '<div class="sub" style="margin-bottom:12px;">'+(on
+      ? 'Chaque matin à 8h, Kampusya envoie une notification aux parents et aux élèves concernés : un rappel 3 jours avant l\'échéance, puis une relance le lendemain si ce n\'est pas payé, et chaque semaine ensuite (4 relances au plus).'
+      : 'Les relances automatiques sont désactivées. Les relances manuelles restent possibles ci-dessous.')+'</div>'+
+    '<div class="cards-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:6px;">'+
+      '<div class="stat-card"><div class="n">'+(st.loading?'…':st.error?'—':st.parentsOn+' / '+db.parents.length)+'</div><div class="l">Parents joignables</div></div>'+
+      '<div class="stat-card"><div class="n">'+(st.loading?'…':st.error?'—':st.elevesOn+' / '+db.students.length)+'</div><div class="l">'+learnerLabel(true,true)+' joignables</div></div>'+
+    '</div>'+
+    '<div class="sub" style="margin-bottom:10px;">Une personne est joignable quand elle a ouvert Kampusya sur son téléphone et touché « Activer les notifications ». Encouragez les parents à le faire à la rentrée.</div>'+
+    (st.logs && st.logs.length ? '<table><thead><tr><th>Date</th><th>'+learnerLabel(true,false)+'</th><th>Type</th><th>Montant</th><th>Téléphones</th></tr></thead><tbody>'+
+      st.logs.map(l=>'<tr><td class="mono">'+(l.sent_at||'').slice(0,10)+'</td><td>'+l.student_name+'</td><td>'+(stepLbl[l.step]||l.step)+'</td><td class="mono">'+fcfa(l.montant)+'</td><td>'+(l.recipients>0?'<span class="tag green">'+l.recipients+'</span>':'<span class="tag amber">aucun</span>')+'</td></tr>').join('')+
+      '</tbody></table>' : (st.error ? '<div class="sub">Le suivi sera disponible une fois la mise à jour de la base installée.</div>' : ''))+
+  '</div>';
+}
+function toggleAutoRelance(){
+  if(!db.finance.autoRelance) db.finance.autoRelance = { enabled: true };
+  db.finance.autoRelance.enabled = !(db.finance.autoRelance.enabled !== false);
+  saveData(); renderMain();
+  showToast(db.finance.autoRelance.enabled ? 'Relances automatiques activées' : 'Relances automatiques désactivées');
+}
+
+
+/* ---------- Déclencheurs de notifications ---------- */
+function parentIdsOf(studentId){ return db.parents.filter(p=>p.studentIds.includes(studentId)).map(p=>p.id); }
+function classAudienceIds(classId){
+  const stu = db.students.filter(s=>s.classId===classId).map(s=>s.id);
+  const par = db.parents.filter(p=>p.studentIds.some(sid=>stu.includes(sid))).map(p=>p.id);
+  return stu.concat(par);
+}
+function shortDate(iso){ try{ return new Date(iso+'T00:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'}); }catch(e){ return iso; } }
+function notifyJournal(j){
+  const sub = nameOf(db.subjects, j.subjectId), cls = nameOf(db.classes, j.classId);
+  const body = 'Cours du '+shortDate(j.date)+' : '+(j.contenu||'').slice(0,120)+(j.devoirs?' · Devoirs : '+j.devoirs.slice(0,100):'');
+  sendPushToTargets(classAudienceIds(j.classId), 'Cahier de texte · '+sub+' ('+cls+')', body, { tag:'cahier-'+j.classId });
+}
+// Absences et retards : on attend 45 s sans changement pour envoyer une seule fois par élève
+const absNotified = {}; const absTimers = {};
+function scheduleAbsenceNotify(rec){
+  if(session.offline || navigator.onLine===false) return;
+  const k = rec.classId+'|'+rec.subjectId+'|'+rec.date;
+  clearTimeout(absTimers[k]);
+  absTimers[k] = setTimeout(()=>{
+    const done = absNotified[k] = absNotified[k] || {};
+    const sub = nameOf(db.subjects, rec.subjectId), cls = nameOf(db.classes, rec.classId);
+    let nAbs = 0, nRet = 0;
+    Object.entries(rec.statuses||{}).forEach(([sid, st])=>{
+      if(st==='absent') nAbs++; if(st==='retard') nRet++;
+      if((st!=='absent' && st!=='retard') || done[sid]===st) return;
+      done[sid] = st;
+      const stu = db.students.find(s=>s.id===sid); if(!stu) return;
+      const word = st==='absent' ? 'absent(e)' : 'en retard';
+      sendPushToTargets([sid].concat(parentIdsOf(sid)), (st==='absent'?'Absence':'Retard')+' · '+stu.name,
+        stu.name+' a été noté(e) '+word+' en '+sub+' le '+shortDate(rec.date)+'.', { tag:'abs-'+sid+'-'+rec.date });
+    });
+    if(nAbs+nRet>0) sendPushToTargets([], 'Appel · '+cls+' · '+sub, nAbs+' absent(s), '+nRet+' retard(s) le '+shortDate(rec.date)+'.', { tag:'appel-'+k, includeAdmins:true });
+  }, 45000);
+}
+// Notes : une notification par élève et par évaluation, 60 s après la dernière saisie
+const gradeTimers = {}; const gradeNotified = {};
+function scheduleGradeNotify(evalId){
+  clearTimeout(gradeTimers[evalId]);
+  gradeTimers[evalId] = setTimeout(()=>{
+    const ev = db.evals.find(e=>e.id===evalId); if(!ev) return;
+    const done = gradeNotified[evalId] = gradeNotified[evalId] || {};
+    const sub = nameOf(db.subjects, ev.subjectId);
+    db.grades.filter(g=>g.evalId===evalId && g.value!==undefined && g.value!==null).forEach(g=>{
+      if(done[g.studentId]===g.value) return; done[g.studentId]=g.value;
+      const stu = db.students.find(s=>s.id===g.studentId); if(!stu) return;
+      sendPushToTargets([g.studentId].concat(parentIdsOf(g.studentId)), 'Nouvelle note · '+sub,
+        stu.name+' : '+String(g.value).replace('.',',')+'/'+(ev.bareme||20)+' ('+ev.label+').', { tag:'note-'+evalId+'-'+g.studentId });
+    });
+  }, 60000);
+}
+function notifyBulletins(list){
+  list.forEach(b=>{
+    sendPushToTargets([b.studentId].concat(parentIdsOf(b.studentId)), 'Bulletin disponible · '+b.periode,
+      'Le bulletin de '+b.studentName+' est disponible. Moyenne générale : '+String(b.moyenneGenerale).replace('.',',')+'/20'+(b.rang?' · Rang '+b.rang+' sur '+b.effectif:'')+'.', { tag:'bulletin-'+b.studentId });
+  });
 }
 
 /* Fonctionnalité de notifications retirée à la demande. */
@@ -687,11 +863,15 @@ async function afterLogin(){
   document.getElementById('app').style.display='block';
   renderShell();
   if(session.role !== 'super' && Object.keys(getPendingAppel()).length) scheduleSync(800);
+  ensurePushSubscription();
 }
 
 // Fonctionnalité de notifications push (écran verrouillé) retirée à la demande —
 // les notifications restent disponibles dans l'application (cloche 🔔).
-async function sendPushToTargets(){ /* désactivé */ }
+async function sendPushToTargets(ids, title, text, opts){
+  // Notifications sur téléphone (gratuites). Silencieux si l'envoi échoue.
+  if(!session.offline && (session.role==='admin' || session.role==='prof')) pushNotify(ids||[], title, text, (opts&&opts.tag)||null, opts&&opts.includeAdmins);
+}
 
 function toggleMobileAccountMenu(){
   document.getElementById('mobile-account-menu').classList.toggle('open');
@@ -811,10 +991,10 @@ function setTab(key){
 }
 function renderMain(){
   const m = document.getElementById('main');
-  if(session.role==='admin') m.innerHTML = renderAdmin();
-  if(session.role==='prof') m.innerHTML = renderProf();
-  if(session.role==='eleve') m.innerHTML = renderEleve();
-  if(session.role==='parent') m.innerHTML = renderParent();
+  if(session.role==='admin') m.innerHTML = notifBannerHTML() + renderAdmin();
+  if(session.role==='prof') m.innerHTML = notifBannerHTML() + renderProf();
+  if(session.role==='eleve') m.innerHTML = notifBannerHTML() + renderEleve();
+  if(session.role==='parent') m.innerHTML = notifBannerHTML() + renderParent();
   if(session.role==='super') m.innerHTML = renderSuper();
 }
 /* ============================================================
@@ -2389,6 +2569,7 @@ async function publishBulletins(){
   });
   saveData(); renderMain();
   showToast('Bulletins publiés pour '+students.length+' '+learnerLabel(false, students.length>1));
+  notifyBulletins(db.bulletins.filter(b=>b.classId===ui.bulletinClass && b.periode===ui.bulletinPeriode && b.year===db.school.year && students.some(x=>x.id===b.studentId)));
 }
 function deleteBulletin(id){
   if(!confirm('Supprimer ce bulletin ? Il ne sera plus visible pour la famille.')) return;
@@ -3327,7 +3508,7 @@ function adminFinanceRelances(){
   const enRetard = db.students.filter(s=>visibleClasses.some(c=>c.id===s.classId) && studentEnRetard(s.id, s.classId));
   const historique = (db.finance.relances||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
   const facturesImpayees = db.finance.factures.filter(f=>f.statut==='impayee' && f.type!=='eleve');
-  return '<div class="cards-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">'+
+  return autoRelancePanelHTML()+'<div class="cards-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">'+
     '<div class="stat-card"><div class="n" style="color:var(--red);">'+enRetard.length+'</div><div class="l">'+learnerLabel(true,enRetard.length>1)+' en retard</div></div>'+
     '<div class="stat-card"><div class="n" style="color:var(--red);">'+facturesImpayees.length+'</div><div class="l">Factures impayées</div></div>'+
     '<div class="stat-card"><div class="n">'+historique.length+'</div><div class="l">Relances envoyées (total)</div></div>'+
@@ -3379,6 +3560,8 @@ function sendRelance(studentId){
   db.messages.push({ id:uid('mg'), from:'Administration', scope:'individuel', date: todayISO(), subject:'Relance de paiement', body:text, classId:null, recipientType:'eleve', recipientId:studentId });
   db.finance.relances.push({ id: uid('rel'), studentId, studentName: stu.name, date: todayISO(), montantDu: reste, type:'eleve' });
   saveData(); renderMain();
+  pushNotify([studentId].concat(db.parents.filter(p=>p.studentIds.includes(studentId)).map(p=>p.id)),
+    'Scolarité · '+(db.school.name||'Kampusya'), 'Il reste '+fcfa(reste)+' à régler pour '+stu.name+'. Merci de passer à l\'économat.', 'relance-'+studentId);
   showToast(parent ? 'Relance envoyée à '+stu.name+' et au parent' : 'Relance envoyée à '+stu.name+' (aucun parent lié)');
 }
 function sendAllRelances(){
@@ -3695,7 +3878,7 @@ function addEvent(){
   saveData(); renderMain(); showToast('Événement publié — les personnes concernées ont été notifiées');
 }
 function notifyEventAudience(classId, audience, title, date){
-  const text = 'Nouvel événement à l\'agenda : '+title+' ('+date+')';
+  const text = 'Nouvel événement à l\'agenda : '+title+', le '+shortDate(date)+'.';
   const pushIds = [];
   if(audience.includes('profs')){
     db.profs.filter(p=>!classId || p.classIds.includes(classId)).forEach(p=>{ pushNotification('prof', p.id, 'agenda', text); pushIds.push(p.id); });
@@ -3752,7 +3935,7 @@ async function addBehavior(author){
   pushNotification('admin', null, 'comportement', text);
   const { data: admins } = await sb.from('profiles').select('id').eq('school_id', session.schoolId).eq('role', 'admin');
   (admins||[]).forEach(a=>pushIds.push(a.id));
-  sendPushToTargets(pushIds, 'Kampusya — Comportement', text);
+  sendPushToTargets(pushIds, 'Kampusya — Comportement', text, { includeAdmins:true });
   saveData(); renderMain(); showToast('Famille informée');
 }
 
@@ -4002,6 +4185,7 @@ function setAttendance(studentId, status){
   const rec = ensureAttendanceRecord();
   rec.statuses[studentId] = status;
   queueAttendance(rec, studentId); renderMain();
+  scheduleAbsenceNotify(rec);
 }
 
 // Titre individuel : "Maître"/"Maîtresse" au primaire (selon la civilité), "Professeur" ailleurs
@@ -4101,6 +4285,7 @@ function setGrade(evalId, studentId, value){
   g.value = value;
   if(value!==undefined) g.justification = null;
   saveData(); renderMain();
+  if(value!==undefined) scheduleGradeNotify(evalId);
 }
 
 function profCahier(){
@@ -4145,8 +4330,10 @@ async function addJournal(){
   const devoirs = document.getElementById('cd-devoirs').value.trim();
   if(!contenu) return showToast('Décrivez le contenu du cours');
   const filePath = await uploadCourseFile();
-  db.journal.push({id:uid('j'), classId:ui.profClass, subjectId:ui.profSubject, date, contenu, devoirs, filePath});
-  saveData(); renderMain(); showToast('Cahier de texte mis à jour');
+  const jEntry = {id:uid('j'), classId:ui.profClass, subjectId:ui.profSubject, date, contenu, devoirs, filePath};
+  db.journal.push(jEntry);
+  saveData(); renderMain(); showToast('Cahier de texte mis à jour, élèves et parents notifiés');
+  notifyJournal(jEntry);
 }
 async function saveJournal(id){
   const j = journalById(id);

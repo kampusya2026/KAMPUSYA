@@ -3,7 +3,7 @@
 // N'intercepte jamais les appels vers Supabase ou les fonctions Netlify :
 // les données viennent toujours du réseau ; la copie hors ligne est gérée par l'app.
 
-const CACHE_NAME = 'kampusya-shell-v2';
+const CACHE_NAME = 'kampusya-shell-v3';
 const SHELL_FILES = ['/', '/index.html', '/manifest.json'];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
@@ -54,4 +54,26 @@ self.addEventListener('fetch', (event) => {
         return Response.error();
       })
   );
+});
+
+// ---- Notifications sur téléphone (relances, rappels) ----
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: 'Kampusya', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(d.title || 'Kampusya', {
+    body: d.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: d.tag || 'kampusya',
+    renotify: true,
+    data: { url: d.url || '/' },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });
