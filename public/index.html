@@ -249,6 +249,19 @@ tr:last-child td{border-bottom:none;}
 @media(max-width:620px){ .cj-grid{grid-template-columns:1fr;} .wv-big{font-size:36px;} }
 .cj-cell{background:#F7F5EF;border-radius:12px;padding:12px;} .cj-cell span{font-size:12.5px;color:var(--gray);} .cj-cell b{display:block;font-size:19px;margin-top:3px;}
 .cj-ecart{border-radius:12px;padding:12px 14px;font-weight:700;margin-top:10px;}
+
+/* Graphiques finances */
+.ch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:22px;}
+@media(max-width:760px){ .ch-grid{grid-template-columns:1fr;} }
+.ch-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;min-width:0;}
+.ch-card.wide{grid-column:1/-1;}
+.ch-card h4{margin:0 0 4px;font-size:15px;} .ch-card .ch-sub{font-size:12.5px;color:var(--gray);margin-bottom:12px;}
+.ch-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--gray);margin-top:8px;}
+.ch-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
+.ch-bar{height:12px;border-radius:6px;background:#EEEAE0;overflow:hidden;} .ch-bar>span{display:block;height:100%;border-radius:6px;}
+.ch-row{display:grid;grid-template-columns:90px 1fr 46px;gap:10px;align-items:center;font-size:13px;margin:8px 0;}
+.ch-row b{text-align:right;font-size:12.5px;}
+.ch-pct{font-size:38px;font-weight:800;color:#1B2A4A;line-height:1;}
 </style>
 </head>
 <body>
@@ -2606,6 +2619,8 @@ function finAccueil(){
       '<button class="wv-act" onclick="openFinSheet(\'depense\')">'+ico('#F6E1DF','#B23A33','<path d="M12 5v14M5 12l7-7 7 7"/>')+'Dépense</button>'+
       '<button class="wv-act" onclick="ui.financeTab=\'relances\';renderMain();">'+ico('#FBF1DE','#A87820','<path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>')+'Relancer</button>'+
     '</div>'+
+    finChartsHTML()+
+    '<div class="wv-day" style="padding:0 4px 8px;font-size:13px;">Dernières opérations</div>'+
     '<div class="wv-feed">'+
     (feed.length ? feed.map(e=>{
       let head = '';
@@ -2620,6 +2635,70 @@ function finAccueil(){
     }).join('') : '<div class="empty" style="padding:28px;">Aucune opération pour le moment. Commencez par « Encaisser ».</div>')+
     (entries.length>40 ? '<div style="text-align:center;padding:8px;"><button class="btn-xs" onclick="ui.financeTab=\'tresorerie\';renderMain();">Voir toutes les opérations</button></div>' : '')+
     '</div>';
+}
+
+
+/* ---------- Graphiques (SVG, sans bibliothèque) ---------- */
+function shortF(n){ n=Math.round(n||0); if(n>=1e6) return (n/1e6).toFixed(n>=1e7?0:1).replace('.',',')+' M'; if(n>=1e3) return Math.round(n/1e3)+' k'; return String(n); }
+function finChartsHTML(){
+  const entries = db.finance.tresorerie||[];
+  const hide = finHidden();
+  // 1. Six derniers mois : entrées et dépenses
+  const months = []; const now = new Date();
+  for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(), now.getMonth()-i, 1); months.push({ key: d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), label: d.toLocaleDateString('fr-FR',{month:'short'}).replace('.','') }); }
+  months.forEach(m=>{ m.in = entries.filter(e=>e.sens==='entree' && (e.date||'').slice(0,7)===m.key).reduce((s,e)=>s+e.montant,0);
+                      m.out = entries.filter(e=>e.sens==='sortie' && (e.date||'').slice(0,7)===m.key).reduce((s,e)=>s+e.montant,0); });
+  const max = Math.max(1, ...months.map(m=>Math.max(m.in,m.out)));
+  const chart6 = '<div role="img" aria-label="Entrées et dépenses des six derniers mois" style="display:flex;align-items:flex-end;gap:6px;height:190px;border-bottom:1px solid #E3E0D4;padding-top:22px;">'+
+    months.map(m=>{
+      const hi = Math.round(m.in/max*100), ho = Math.round(m.out/max*100);
+      return '<div style="flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px;">'+
+        '<div title="'+m.label+' : entrées '+fcfa(m.in)+'" style="position:relative;width:min(34%,30px);height:'+hi+'%;min-height:'+(m.in?3:0)+'px;background:#2F6B4F;border-radius:5px 5px 0 0;">'+
+          (!hide && m.in>0 ? '<span style="position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:#2F6B4F;white-space:nowrap;margin-bottom:3px;">'+shortF(m.in)+'</span>' : '')+'</div>'+
+        '<div title="'+m.label+' : dépenses '+fcfa(m.out)+'" style="width:min(34%,30px);height:'+ho+'%;min-height:'+(m.out?3:0)+'px;background:#E58A80;border-radius:5px 5px 0 0;"></div>'+
+      '</div>';
+    }).join('')+'</div>'+
+    '<div style="display:flex;gap:6px;margin-top:6px;">'+months.map(m=>'<div style="flex:1;text-align:center;font-size:12px;color:#6B6B63;">'+m.label+'</div>').join('')+'</div>';
+
+  // 2. Taux de recouvrement + par classe
+  let du=0, paye=0; const perClass = {};
+  db.students.forEach(stu=>{ const d=totalDuFor(stu.id, stu.classId), p=Math.min(paidFor(stu.id), d||paidFor(stu.id)); du+=d; paye+=p;
+    const c = perClass[stu.classId] = perClass[stu.classId] || {du:0,paye:0}; c.du+=d; c.paye+=p; });
+  const taux = du ? Math.round(paye/du*100) : 0;
+  const classRows = Object.entries(perClass).filter(([,v])=>v.du>0).map(([id,v])=>({ name:(db.classes.find(c=>c.id===id)||{name:'?'}).name, pct: Math.round(v.paye/v.du*100) }))
+    .sort((a,b)=>a.pct-b.pct).slice(0,6);
+  const col = p => p>=75?'#2F6B4F':p>=50?'#C9952C':'#B23A33';
+  const recouvr = '<div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:10px;"><span class="ch-pct" style="color:'+col(taux)+';">'+taux+' %</span>'+
+      '<span class="ch-sub" style="margin:0 0 4px;">'+(hide?'':fcfa(paye)+' sur '+fcfa(du))+'</span></div>'+
+    '<div class="ch-bar" style="height:14px;"><span style="width:'+taux+'%;background:'+col(taux)+';"></span></div>'+
+    (classRows.length ? '<div class="ch-sub" style="margin:14px 0 2px;">Classes les moins à jour</div>'+classRows.map(r=>
+      '<div class="ch-row"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+r.name+'</span><div class="ch-bar"><span style="width:'+r.pct+'%;background:'+col(r.pct)+';"></span></div><b>'+r.pct+' %</b></div>').join('') : '');
+
+  // 3. Modes de paiement du mois (anneau)
+  const month = todayISO().slice(0,7);
+  const pays = db.finance.paiementsScolarite.filter(p=>!p.annule && (p.date||'').slice(0,7)===month);
+  const modeCols = {'Espèces':'#1B2A4A','Wave':'#1DC3F0','Orange Money':'#F28C28','MTN MoMo':'#F2C94C','Moov Money':'#2F80ED','Virement':'#2F6B4F','Chèque':'#9B8F7A','Mobile Money':'#7B61FF'};
+  const byMode = {}; pays.forEach(p=>{ byMode[p.mode]=(byMode[p.mode]||0)+p.montant; });
+  const tot = Object.values(byMode).reduce((a,b)=>a+b,0);
+  let donut = '';
+  if(tot>0){
+    const R=58, C=2*Math.PI*R; let off=0, segs='';
+    Object.entries(byMode).sort((a,b)=>b[1]-a[1]).forEach(([m,v])=>{ const len=v/tot*C;
+      segs += '<circle r="'+R+'" cx="80" cy="80" fill="none" stroke="'+(modeCols[m]||'#999')+'" stroke-width="22" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 80 80)"><title>'+m+' : '+fcfa(v)+'</title></circle>'; off+=len; });
+    donut = '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">'+
+      '<svg viewBox="0 0 160 160" width="150" height="150" role="img" aria-label="Répartition des encaissements par mode de paiement">'+segs+
+      '<text x="80" y="76" text-anchor="middle" font-size="12" fill="#6B6B63">ce mois</text><text x="80" y="96" text-anchor="middle" font-size="16" font-weight="800" fill="#1B2A4A">'+(hide?'•••':shortF(tot))+'</text></svg>'+
+      '<div style="display:flex;flex-direction:column;gap:7px;font-size:13px;flex:1;min-width:140px;">'+
+      Object.entries(byMode).sort((a,b)=>b[1]-a[1]).map(([m,v])=>'<div style="display:flex;justify-content:space-between;gap:10px;"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:'+(modeCols[m]||'#999')+';margin-right:7px;"></i>'+m+'</span><b>'+Math.round(v/tot*100)+' %</b></div>').join('')+
+      '</div></div>';
+  }else donut = '<div class="empty" style="padding:22px 8px;">Aucun encaissement ce mois-ci.</div>';
+
+  return '<div class="ch-grid">'+
+    '<div class="ch-card wide"><h4>Entrées et dépenses</h4><div class="ch-sub">Les six derniers mois</div>'+chart6+
+      '<div class="ch-legend"><span><i style="background:#2F6B4F;"></i>Entrées</span><span><i style="background:#E58A80;"></i>Dépenses</span></div></div>'+
+    '<div class="ch-card"><h4>Taux de recouvrement</h4><div class="ch-sub">Scolarité '+(db.school.year||'')+' déjà payée</div>'+recouvr+'</div>'+
+    '<div class="ch-card"><h4>Modes de paiement</h4><div class="ch-sub">Encaissements de scolarité ce mois-ci</div>'+donut+'</div>'+
+  '</div>';
 }
 
 /* ---------- Feuille d'action (bottom sheet) ---------- */
