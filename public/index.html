@@ -432,7 +432,7 @@ function ensureDbDefaults(){
   if(!db.entreprises) db.entreprises=[]; if(!db.stages) db.stages=[];
   if(!db.finance) db.finance = { scolarite: [], paiementsScolarite: [], factures: [], tresorerie: [], tranches: [], personnel: [], paiementsSalaires: [], relances: [] };
   if(!db.finance.tranches) db.finance.tranches=[]; if(!db.finance.personnel) db.finance.personnel=[];
-  if(!db.finance.paiementsSalaires) db.finance.paiementsSalaires=[]; if(!db.finance.relances) db.finance.relances=[];
+  if(!db.finance.heuresPersonnel) db.finance.heuresPersonnel=[]; if(!db.finance.paiementsSalaires) db.finance.paiementsSalaires=[]; if(!db.finance.relances) db.finance.relances=[];
   if(!db.notifications) db.notifications=[];
 }
 
@@ -3624,52 +3624,120 @@ function markFactureRelance(factureId){
 }
 
 /* ---------- SALAIRES DU PERSONNEL ---------- */
+/* Deux modes de rémunération :
+   - 'mensuel' : salaire fixe chaque mois ;
+   - 'horaire' : vacataire payé à l'heure (taux horaire × heures effectuées). Le nombre d'heures
+     est fixé par l'école : une base mensuelle (heuresPrevues) que la direction peut ajuster mois par mois. */
 function currentMonthKey(){ return todayISO().slice(0,7); }
+function isHoraire(p){ return p && p.typePaie==='horaire'; }
+function fmtF(n){ return (Number(n)||0).toLocaleString('fr-FR')+' F'; }
+function heuresFor(p, mois){
+  if(!p) return 0;
+  const e = (db.finance.heuresPersonnel||[]).find(x=>x.personnelId===p.id && x.mois===mois);
+  return e ? Number(e.heures)||0 : (Number(p.heuresPrevues)||0);
+}
+function montantDuFor(p, mois){
+  return isHoraire(p) ? Math.round(heuresFor(p,mois)*(Number(p.tauxHoraire)||0)) : (Number(p.salaireMensuel)||0);
+}
 function salairePaidForMonth(personnelId, mois){
   return db.finance.paiementsSalaires.some(p=>p.personnelId===personnelId && p.mois===mois);
 }
+function remunerationLabel(p){
+  return isHoraire(p)
+    ? fmtF(p.tauxHoraire)+' / heure<div class="sub" style="font-size:11px;">Vacataire'+(p.heuresPrevues?' · '+p.heuresPrevues+' h / mois fixées':'')+'</div>'
+    : fmtF(p.salaireMensuel)+'<div class="sub" style="font-size:11px;">Salaire fixe</div>';
+}
 function adminFinanceSalaires(){
+  if(!db.finance.heuresPersonnel) db.finance.heuresPersonnel=[];
   const personnel = (db.finance.personnel||[]).filter(p=>p.actif!==false);
   const mois = currentMonthKey();
-  const totalMensuel = personnel.reduce((s,p)=>s+p.salaireMensuel,0);
+  const totalMensuel = personnel.reduce((s,p)=>s+montantDuFor(p,mois),0);
+  const vacataires = personnel.filter(isHoraire);
+  const totalHeures = vacataires.reduce((s,p)=>s+heuresFor(p,mois),0);
   return '<div class="cards-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">'+
     '<div class="stat-card"><div class="n">'+personnel.length+'</div><div class="l">Membres du personnel</div></div>'+
-    '<div class="stat-card"><div class="n">'+totalMensuel.toLocaleString('fr-FR')+' F</div><div class="l">Masse salariale mensuelle</div></div>'+
+    '<div class="stat-card"><div class="n">'+vacataires.length+'</div><div class="l">Vacataires (payés à l\'heure)</div></div>'+
+    '<div class="stat-card"><div class="n">'+totalHeures+' h</div><div class="l">Heures vacataires ce mois</div></div>'+
+    '<div class="stat-card"><div class="n">'+totalMensuel.toLocaleString('fr-FR')+' F</div><div class="l">Masse salariale du mois</div></div>'+
   '</div>'+
   '<div class="panel"><div class="panel-head"><h3>Ajouter un membre du personnel</h3></div>'+
   '<div class="form-grid">'+
     '<div class="f-group"><label>Nom</label><input id="pe-nom" placeholder="Ex. M. Konan Yao"></div>'+
     '<div class="f-group"><label>Poste</label><input id="pe-poste" placeholder="Ex. Comptable, Gardien, Professeur..."></div>'+
-    '<div class="f-group"><label>Salaire mensuel (F CFA)</label><input id="pe-salaire" type="number" placeholder="Ex. 120000"></div>'+
+    '<div class="f-group"><label>Rémunération</label><select id="pe-type" onchange="togglePeType()">'+
+      '<option value="mensuel">Salaire mensuel fixe</option><option value="horaire">À l\'heure (vacataire)</option></select></div>'+
+    '<div class="f-group" id="pe-g-sal"><label>Salaire mensuel (F CFA)</label><input id="pe-salaire" type="number" placeholder="Ex. 120000"></div>'+
+    '<div class="f-group" id="pe-g-taux" style="display:none;"><label>Taux horaire (F CFA / heure)</label><input id="pe-taux" type="number" placeholder="Ex. 3500"></div>'+
+    '<div class="f-group" id="pe-g-h" style="display:none;"><label>Heures fixées par l\'école (par mois)</label><input id="pe-heures" type="number" step="0.5" placeholder="Ex. 40"></div>'+
     '<button class="btn-sm" onclick="addPersonnel()">Ajouter</button>'+
-  '</div></div>'+
-  '<div class="panel" style="overflow-x:auto;"><table><thead><tr><th>Nom</th><th>Poste</th><th>Salaire mensuel</th><th>'+mois+'</th><th></th></tr></thead><tbody>'+
+  '</div>'+
+  '<div class="sub" style="margin-top:8px;">Pour un vacataire, l\'école fixe le nombre d\'heures. Vous pouvez l\'ajuster chaque mois dans le tableau ci-dessous : le montant à payer est calculé (heures × taux horaire).</div></div>'+
+  '<div class="panel" style="overflow-x:auto;"><table><thead><tr><th>Nom</th><th>Poste</th><th>Rémunération</th><th>Heures ('+mois+')</th><th>À payer</th><th>Statut</th><th></th></tr></thead><tbody>'+
   (personnel.map(p=>{
     const paye = salairePaidForMonth(p.id, mois);
-    const payForm = ui.paySalaireId===p.id ? '<tr><td colspan="5"><div class="form-grid">'+
-      '<div class="f-group"><label>Mois</label><input id="ps-mois" type="month" value="'+mois+'"></div>'+
-      '<div class="f-group"><label>Montant (F CFA)</label><input id="ps-montant" type="number" value="'+p.salaireMensuel+'"></div>'+
+    const due = montantDuFor(p, mois);
+    const payForm = ui.paySalaireId===p.id ? '<tr><td colspan="7"><div class="form-grid">'+
+      '<div class="f-group"><label>Mois</label><input id="ps-mois" type="month" value="'+mois+'"'+(isHoraire(p)?' onchange="psMoisChange(\''+p.id+'\')"':'')+'></div>'+
+      (isHoraire(p) ? '<div class="f-group"><label>Heures effectuées</label><input id="ps-heures" type="number" step="0.5" value="'+heuresFor(p,mois)+'" oninput="psRecalc(\''+p.id+'\')"></div>' : '')+
+      '<div class="f-group"><label>Montant (F CFA)</label><input id="ps-montant" type="number" value="'+due+'"></div>'+
       '<div class="f-group"><label>Date</label><input id="ps-date" type="date" value="'+todayISO()+'"></div>'+
       '<div class="f-group"><label>Mode</label><select id="ps-mode"><option>Espèces</option><option>Mobile Money</option><option>Virement</option><option>Chèque</option></select></div>'+
       '<button class="btn-sm" onclick="addPaiementSalaire(\''+p.id+'\')">Enregistrer le paiement</button>'+
       '</div></td></tr>' : '';
-    return '<tr><td><b>'+p.nom+'</b></td><td>'+p.poste+'</td><td class="mono">'+p.salaireMensuel.toLocaleString('fr-FR')+' F</td>'+
+    const heuresCell = isHoraire(p)
+      ? '<input type="number" step="0.5" min="0" style="width:74px;" value="'+heuresFor(p,mois)+'" onchange="setHeuresMois(\''+p.id+'\',this.value)"> h'
+      : '<span class="sub">—</span>';
+    return '<tr><td><b>'+p.nom+'</b></td><td>'+p.poste+'</td><td class="mono">'+remunerationLabel(p)+'</td>'+
+      '<td>'+heuresCell+'</td><td class="mono"><b>'+fmtF(due)+'</b></td>'+
       '<td><span class="tag '+(paye?'green':'red')+'">'+(paye?'Payé':'Non payé')+'</span></td>'+
       '<td style="display:flex;gap:4px;flex-wrap:wrap;">'+
         '<button class="btn-xs" onclick="ui.paySalaireId=(ui.paySalaireId===\''+p.id+'\'?null:\''+p.id+'\');renderMain();">Payer</button>'+
         '<button class="del-btn" onclick="removePersonnel(\''+p.id+'\')">Retirer</button>'+
       '</td></tr>'+payForm;
-  }).join('') || '<tr><td colspan="5" class="empty">Aucun membre du personnel enregistré.</td></tr>')+
+  }).join('') || '<tr><td colspan="7" class="empty">Aucun membre du personnel enregistré.</td></tr>')+
   '</tbody></table></div>';
+}
+function togglePeType(){
+  const h = document.getElementById('pe-type').value==='horaire';
+  document.getElementById('pe-g-sal').style.display = h?'none':'';
+  document.getElementById('pe-g-taux').style.display = h?'':'none';
+  document.getElementById('pe-g-h').style.display = h?'':'none';
 }
 function addPersonnel(){
   const nom = document.getElementById('pe-nom').value.trim();
   const poste = document.getElementById('pe-poste').value.trim();
-  const salaireMensuel = Number(document.getElementById('pe-salaire').value);
+  const type = document.getElementById('pe-type').value;
   if(!nom) return showToast('Indiquez un nom');
-  if(!salaireMensuel) return showToast('Indiquez un salaire mensuel');
-  db.finance.personnel.push({ id: uid('per'), nom, poste, salaireMensuel, actif:true });
+  if(type==='horaire'){
+    const tauxHoraire = Number(document.getElementById('pe-taux').value);
+    const heuresPrevues = Number(document.getElementById('pe-heures').value)||0;
+    if(!tauxHoraire) return showToast('Indiquez un taux horaire');
+    db.finance.personnel.push({ id: uid('per'), nom, poste, typePaie:'horaire', tauxHoraire, heuresPrevues, salaireMensuel:0, actif:true });
+  } else {
+    const salaireMensuel = Number(document.getElementById('pe-salaire').value);
+    if(!salaireMensuel) return showToast('Indiquez un salaire mensuel');
+    db.finance.personnel.push({ id: uid('per'), nom, poste, typePaie:'mensuel', salaireMensuel, actif:true });
+  }
   saveData(); renderMain(); showToast('Membre du personnel ajouté');
+}
+function setHeuresMois(personnelId, val){
+  if(!db.finance.heuresPersonnel) db.finance.heuresPersonnel=[];
+  const mois = currentMonthKey();
+  const h = Math.max(0, Number(val)||0);
+  const e = db.finance.heuresPersonnel.find(x=>x.personnelId===personnelId && x.mois===mois);
+  if(e) e.heures = h; else db.finance.heuresPersonnel.push({ id: uid('hp'), personnelId, mois, heures: h });
+  saveData(); renderMain(); showToast('Heures du mois enregistrées');
+}
+function psMoisChange(personnelId){
+  const p = db.finance.personnel.find(x=>x.id===personnelId); if(!p) return;
+  const mois = document.getElementById('ps-mois').value || currentMonthKey();
+  document.getElementById('ps-heures').value = heuresFor(p, mois);
+  psRecalc(personnelId);
+}
+function psRecalc(personnelId){
+  const p = db.finance.personnel.find(x=>x.id===personnelId); if(!p) return;
+  const h = Number(document.getElementById('ps-heures').value)||0;
+  document.getElementById('ps-montant').value = Math.round(h*(Number(p.tauxHoraire)||0));
 }
 function removePersonnel(id){
   if(!confirm('Retirer ce membre du personnel de la liste active ?')) return;
@@ -3684,8 +3752,16 @@ function addPaiementSalaire(personnelId){
   const mode = document.getElementById('ps-mode').value;
   if(!montant) return showToast('Indiquez un montant');
   const p = db.finance.personnel.find(x=>x.id===personnelId);
-  db.finance.paiementsSalaires.push({ id: uid('psal'), personnelId, personnelNom: p?p.nom:'', mois, montant, date, mode });
-  db.finance.tresorerie.push({ id: uid('tr'), date, sens:'sortie', categorie:'salaire', tiers: p?p.nom:'', montant, description: 'Salaire '+mois+' — '+mode });
+  const rec = { id: uid('psal'), personnelId, personnelNom: p?p.nom:'', mois, montant, date, mode };
+  let detail = '';
+  if(isHoraire(p)){
+    const hEl = document.getElementById('ps-heures');
+    rec.heures = hEl ? Number(hEl.value)||0 : heuresFor(p,mois);
+    rec.tauxHoraire = Number(p.tauxHoraire)||0;
+    detail = ' ('+rec.heures+' h × '+fmtF(rec.tauxHoraire)+')';
+  }
+  db.finance.paiementsSalaires.push(rec);
+  db.finance.tresorerie.push({ id: uid('tr'), date, sens:'sortie', categorie:'salaire', tiers: p?p.nom:'', montant, description: 'Salaire '+mois+detail+' — '+mode });
   ui.paySalaireId = null;
   saveData(); renderMain(); showToast('Salaire enregistré');
 }
@@ -3703,7 +3779,7 @@ function exportFinanceExcel(){
     Date: e.date, Sens: e.sens==='entree'?'Entrée':'Sortie', Catégorie: categorieLabel(e.categorie), Tiers: e.tiers||'', Montant: e.montant, Description: e.description||''
   }));
   const salairesRows = db.finance.paiementsSalaires.slice().sort((a,b)=>a.mois.localeCompare(b.mois)).map(p=>({
-    Personnel: p.personnelNom, Mois: p.mois, Montant: p.montant, Date: p.date, Mode: p.mode
+    Personnel: p.personnelNom, Mois: p.mois, 'Heures': p.heures!=null?p.heures:'', 'Taux horaire': p.tauxHoraire!=null?p.tauxHoraire:'', Montant: p.montant, Date: p.date, Mode: p.mode
   }));
   const facturesRows = db.finance.factures.map(f=>({
     Numéro: f.numero, Date: f.date, Destinataire: f.tiers, Montant: f.montant, Statut: f.statut==='payee'?'Payée':'Impayée', Description: f.description||''
